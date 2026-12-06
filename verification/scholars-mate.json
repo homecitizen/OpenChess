@@ -1,0 +1,122 @@
+{
+  "engine": "stockfish-19.0.1-lite-single",
+  "depth": 12,
+  "players": {
+    "w": {
+      "accuracy": 87.46589080010489,
+      "counts": {
+        "brilliant": 0,
+        "great": 1,
+        "best": 1,
+        "excellent": 0,
+        "good": 0,
+        "book": 1,
+        "inaccuracy": 1,
+        "mistake": 0,
+        "miss": 0,
+        "blunder": 0
+      }
+    },
+    "b": {
+      "accuracy": 17.16619417243062,
+      "counts": {
+        "brilliant": 0,
+        "great": 0,
+        "best": 1,
+        "excellent": 0,
+        "good": 0,
+        "book": 1,
+        "inaccuracy": 0,
+        "mistake": 0,
+        "miss": 0,
+        "blunder": 1
+      }
+    }
+  },
+  "moves": [
+    {
+      "ply": 1,
+      "san": "e4",
+      "category": "book",
+      "loss": 0,
+      "best": "e2e4",
+      "score": {
+        "type": "cp",
+        "value": 31
+      },
+      "reason": "B00 · Apertura de peón de rey"
+    },
+    {
+      "ply": 2,
+      "san": "e5",
+      "category": "book",
+      "loss": 0.918,
+      "best": "e7e6",
+      "score": {
+        "type": "cp",
+        "value": 35
+      },
+      "reason": "C20 · Juego abierto"
+    },
+    {
+      "ply": 3,
+      "san": "Qh5",
+      "category": "inaccuracy",
+      "loss": 6.343,
+      "best": "g1f3",
+      "score": {
+        "type": "cp",
+        "value": -31
+      },
+      "reason": "Había una continuación más precisa."
+    },
+    {
+      "ply": 4,
+      "san": "Nc6",
+      "category": "best",
+      "loss": 0,
+      "best": "b8c6",
+      "score": {
+        "type": "cp",
+        "value": -38
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 5,
+      "san": "Bc4",
+      "category": "best",
+      "loss": 0,
+      "best": "f1c4",
+      "score": {
+        "type": "cp",
+        "value": -27
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 6,
+      "san": "Nf6",
+      "category": "blunder",
+      "loss": 52.3,
+      "best": "g7g6",
+      "score": {
+        "type": "mate",
+        "value": 1
+      },
+      "reason": "La jugada cambia mucho las posibilidades de ganar."
+    },
+    {
+      "ply": 7,
+      "san": "Qxf7#",
+      "category": "great",
+      "loss": 0,
+      "best": "h5f7",
+      "score": {
+        "type": "mate",
+        "value": 1
+      },
+      "reason": "Única continuación claramente superior que conserva o cambia el resultado."
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+import type { Engine, EngineLine, Evaluation, SearchPosition, Transport } from './types';
+
+export const ENGINE_ID = 'stockfish-19.0.1-lite-single';
+
+export function parseInfo(text: string, turn: 'w' | 'b'): EngineLine | undefined {
+  if (!text.startsWith('info ') || /\b(lowerbound|upperbound)\b/.test(text)) return;
+  const depth = /\bdepth (\d+)/.exec(text);
+  const score = /\bscore (cp|mate) (-?\d+)/.exec(text);
+  const pv = /\bpv (.+)/.exec(text);
+  if (!depth || !score || !pv) return;
+  return { rank: Number(/\bmultipv (\d+)/.exec(text)?.[1] ?? 1), depth: Number(depth[1]),
+    score: { type: score[1] as 'cp' | 'mate', value: Number(score[2]) * (turn === 'w' ? 1 : -1) },
+    moves: pv[1].trim().split(/\s+/) };
+}
+
+export class UciEngine implements Engine {
+  private listeners = new Set<(line: string) => void>();
+  private errors = new Set<(error: Error) => void>();
+  private dead = false;
+  private busy = false;
+  private initialized?: Promise<void>;
+  private off: (() => void)[];
+  constructor(private transport: Transport, private timeoutMs = 180000) {
+    this.off = [transport.onLine(line => this.listeners.forEach(fn => fn(line.trim()))),
+      transport.onError(error => this.fail(error))];
+  }
+  private fail(error: Error) { this.errors.forEach(fn => fn(error)); }
+  private exchange<T>(command: string, read: (line: string) => T | undefined, signal?: AbortSignal, timeout = this.timeoutMs): Promise<T> {
+    if (this.dead || signal?.aborted) return Promise.reject(new DOMException('Análisis cancelado', 'AbortError'));
+    return new Promise((resolve, reject) => {
+      const clean = () => { clearTimeout(timer); this.listeners.delete(onLine); this.errors.delete(onError); signal?.removeEventListener('abort', onAbort); };
+      const onError = (error: Error) => { clean(); reject(error); };
+      const onAbort = () => { onError(new DOMException('Análisis cancelado', 'AbortError')); this.dispose(); };
+      const onLine = (line: string) => {
+        try { const result = read(line); if (result !== undefined) { clean(); resolve(result); } } catch (error) { onError(error instanceof Error ? error : new Error(String(error))); }
+      };
+      const timer = setTimeout(() => { onError(new Error('Stockfish tardó demasiado. Prueba una profundidad menor.')); this.dispose(); }, timeout);
+      this.listeners.add(onLine); this.errors.add(onError); signal?.addEventListener('abort', onAbort, { once: true });
+      try { this.transport.send(command); } catch (error) { onError(error instanceof Error ? error : new Error(String(error))); }
+    });
+  }
+  init(): Promise<void> {
+    return this.initialized ??= (async () => {
+      await this.exchange('uci', line => line === 'uciok' ? true : undefined, undefined, 45000);
+      this.transport.send('setoption name Threads value 1');
+      this.transport.send('setoption name Hash value 32');
+      this.transport.send('setoption name MultiPV value 3');
+      await this.exchange('isready', line => line === 'readyok' ? true : undefined);
+    })();
+  }
+  async evaluate(position: SearchPosition, depth: number, signal?: AbortSignal, searchMove?: string): Promise<Evaluation> {
+    if (this.busy) throw new Error('Stockfish recibió búsquedas simultáneas.');
+    this.busy = true;
+    try {
+      await this.init();
+      if (signal?.aborted) throw new DOMException('Análisis cancelado', 'AbortError');
+      const count = searchMove ? 1 : Math.min(3, position.legalMoves);
+      if (!count) throw new Error('Las posiciones terminales deben resolverse sin motor.');
+      this.transport.send(`setoption name MultiPV value ${searchMove ? 1 : 3}`);
+      // Avoid hash/history differences between an unrestricted and a forced-root search.
+      this.transport.send('setoption name Clear Hash');
+      this.transport.send(`position fen ${position.initialFen}${position.moves.length ? ` moves ${position.moves.join(' ')}` : ''}`);
+      const byDepth = new Map<number, Map<number, EngineLine>>();
+      const turn = position.fen.split(' ')[1] as 'w' | 'b';
+      return await this.exchange(`go depth ${depth}${searchMove ? ` searchmoves ${searchMove}` : ''}`, text => {
+        const info = parseInfo(text, turn);
+        if (info) { const lines = byDepth.get(info.depth) ?? new Map(); lines.set(info.rank, info); byDepth.set(info.depth, lines); }
+        if (!text.startsWith('bestmove ')) return;
+        const complete = [...byDepth.entries()].filter(([, lines]) => lines.size === count).sort(([a], [b]) => b - a)[0];
+        if (!complete) throw new Error('Stockfish no devolvió líneas completas.');
+        const lines = [...complete[1].values()].sort((a, b) => a.rank - b.rank);
+        return { fen: position.fen, depth: complete[0], lines, bestMove: lines[0].moves[0] };
+      }, signal);
+    } finally { this.busy = false; }
+  }
+  dispose() {
+    if (this.dead) return;
+    this.dead = true;
+    this.fail(new DOMException('Motor detenido', 'AbortError'));
+    this.off.forEach(fn => fn()); this.transport.terminate();
+    this.listeners.clear(); this.errors.clear();
+  }
+}
