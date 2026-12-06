@@ -1,6 +1,7 @@
 import type { Analysis } from '../analysis/analyze';
 import { winPercent } from '../classification/accuracy';
 import { escapeHtml } from './dom';
+import { CATEGORY } from '../classification/config';
 
 export function renderChart(analysis: Analysis | undefined, selected: number): string {
   const width = 720; const height = 120; const pad = 8;
@@ -9,12 +10,12 @@ export function renderChart(analysis: Analysis | undefined, selected: number): s
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
   const selectedPoint = points[selected];
   return `<svg class="eval-chart" viewBox="0 0 ${width} ${height}" role="group" aria-label="Evaluación por posición: arriba ventaja blanca, abajo negra">
-    <defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b9ec91" stop-opacity=".2"/><stop offset="100%" stop-color="#b9ec91" stop-opacity="0"/></linearGradient></defs>
-    <path d="${path} L${width - pad},${height} L${pad},${height}Z" fill="url(#chart-fill)"/>
-    <line x1="0" x2="${width}" y1="60" y2="60" stroke="#35413e" stroke-dasharray="3 5"/>
-    <path d="${path}" fill="none" stroke="#b9ec91" stroke-width="2" stroke-linejoin="round"/>
-    <line x1="${selectedPoint.x}" x2="${selectedPoint.x}" y1="0" y2="${height}" stroke="#dde5d8" stroke-opacity=".4"/>
-    <circle cx="${selectedPoint.x}" cy="${selectedPoint.y}" r="4" fill="#b9ec91"/>
+    <path d="${path} L${width - pad},${height} L${pad},${height}Z" fill="#faf9f6"/>
+    <line x1="0" x2="${width}" y1="60" y2="60" stroke="#b1aba0" stroke-opacity=".45"/>
+    <path d="${path}" fill="none" stroke="#ddd9d2" stroke-width="1.5" stroke-linejoin="round"/>
+    ${points.slice(1).map((p, i) => `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${CATEGORY[analysis.moves[i].category].color}"/>`).join('')}
+    <line x1="${selectedPoint.x}" x2="${selectedPoint.x}" y1="0" y2="${height}" stroke="#81b64c" stroke-width="2"/>
+    <circle cx="${selectedPoint.x}" cy="${selectedPoint.y}" r="5" fill="#81b64c"/>
     ${points.map((p, i) => `<g class="chart-point" data-ply="${i}" tabindex="0" role="button" aria-label="Ir a posición ${i}, ${escapeHtml(analysis.positions[i].lines[0].score.type)} ${analysis.positions[i].lines[0].score.value}"><rect x="${p.x - Math.max(3, (width - pad * 2) / points.length / 2)}" y="0" width="${Math.max(6, (width - pad * 2) / points.length)}" height="${height}" fill="transparent"/><title>Posición ${i}</title></g>`).join('')}
   </svg>`;
 }
