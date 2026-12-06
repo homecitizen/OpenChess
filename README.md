@@ -79,6 +79,28 @@ Solo pide `storage` y acceso de content script a chess.com. Stockfish se ejecuta
 
 **Bookmarklet:** en la app abre «Cómo funciona» y arrastra el enlace **Analizar gratis** a tu barra de marcadores. Está generado con la URL del despliegue actual. Después abre una partida terminada de chess.com y pulsa el marcador. En navegadores que impidan arrastrar, crea un marcador y pega su URL `javascript:` copiada del enlace. Algunos navegadores/políticas CSP bloquean bookmarklets: utiliza la extensión o pega PGN. No hay que editar una URL ficticia en el código.
 
+## Apariencia y revisión
+
+Interfaz de tonos oscuros y tablero de madera generado localmente. Las piezas Cburnett son de código abierto; no son los recursos gráficos de Chess.com. En escritorio, el panel **a la derecha del tablero** tiene dos pestañas: **Resumen** muestra precisión y las diez categorías para ambos jugadores; **Jugadas** muestra la clasificación de cada movimiento, la explicación de la jugada seleccionada, la mejor alternativa y las líneas del motor. El distintivo de la jugada aparece también sobre su casilla de llegada y la gráfica tiene puntos de colores. En móvil el panel se adapta debajo del tablero. «Importar partida» vuelve a abrir el formulario tras analizar.
+
+El análisis se calcula en la CPU de **tu ordenador**, dentro de un Web Worker WASM del navegador. No se envían posiciones a una nube. La API pública solo se consulta cuando hace falta importar la partida. La caché permanece en ese navegador/dispositivo, sin sincronización entre Windows y Mac.
+
+## Safari en Mac (preparado, pendiente de verificar en macOS)
+
+El MacBook Air M4 puede ejecutar la app web y Stockfish WASM local. La carpeta de Chrome/Brave no se instala directamente en Safari. El build genera `dist/extension/safari/` y `safari.zip`, con manifiesto específico y la misma app incluida. Son **fuentes para empaquetar**, no una extensión firmada o una app de Mac lista para instalar.
+
+En el Mac, con Node y **Xcode completo** instalados:
+
+```bash
+npm ci
+npm run build
+bash scripts/package-safari.command
+```
+
+El script utiliza `safari-web-extension-packager` (o el nombre anterior `safari-web-extension-converter`, según Xcode), crea `safari-project/` sin sobrescribir proyectos existentes y lo abre en Xcode. Elige el destino macOS y ejecuta la app contenedora. Después activa OpenChess en **Safari → Ajustes → Extensiones**, autorizando su acceso a Chess.com. Para pruebas sin firma sigue la configuración de desarrollo de Apple; para distribución habitual hay que firmar/empaquetar la app. Esta conversión y el flujo de Stockfish dentro de Safari necesitan comprobarse en un Mac: aquí solo se han probado Chromium/Brave y Firefox. Como alternativa inmediata, el mismo paquete Chrome funciona en Brave para Mac.
+
+Referencias: [empaquetado oficial de Apple](https://developer.apple.com/documentation/safariservices/packaging-a-web-extension-for-safari), [ejecutar y probar una extensión Safari](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension).
+
 ## Explicaciones y LLM opcional
 
 [`explainMove(position, move, bestLine)`](src/explanations/explain.ts) genera texto local basado en evidencia: mate en N, pérdida de material en la PV, horquilla de caballo verificable y casillas atacadas alrededor del rey. Muestra la jugada correcta y la continuación. Son explicaciones básicas, no un entrenador estratégico.
@@ -101,7 +123,7 @@ npm run test:e2e
 - Ejemplos: `examples/scholars-mate.pgn` y `examples/opera.pgn`. `verify:examples` guarda informes auditables en `verification/*.json` y comprueba coherencia, mates finales y límites de las métricas. Profundidad 12 por defecto para un chequeo rápido; para 16 usa `VERIFY_DEPTH=16 npm run verify:examples` en bash, o `$env:VERIFY_DEPTH='16'; npm run verify:examples` en PowerShell.
 - E2E Chromium/Firefox: Worker WASM real, caché IndexedDB tras recarga, navegación, gráfica, errores, cancelación, importación por API/fragmento con respuestas deterministas, y capturas móvil/escritorio en `test-results/`. Se ejecutan sobre el build de producción, no sobre mocks del motor.
 
-Estado verificado el 2026-12-06: **25 tests unitarios/integración y 22 E2E pasan, sin omisiones**. Ambas extensiones se instalan de verdad en perfiles aislados y completan botón → importación → análisis automático → navegación SPA. Chrome configura la URL mediante su página de opciones; Firefox utiliza su API `browser.storage` desde el contexto real de la extensión, instalada temporalmente mediante RDP (el mismo protocolo de desarrollo que usa web-ext). Playwright no controla sus páginas internas `moz-extension://`, por eso esa preparación se hace mediante RDP, solo en el perfil de pruebas. El paquete Firefox valida con `npx --yes web-ext lint --source-dir dist/extension/firefox --no-input` sin errores (la versión 1.1 genera 11 advertencias estáticas por las plantillas HTML escapadas y el cargador de Stockfish, documentadas en DECISIONS.md). Las pruebas también cubren subpromoción, variantes locales, bookmarklet, hosting bajo subcarpeta, carga diferida de ECO, caché sin libro descargado, errores de red y cancelación de descargas. Se inspeccionaron capturas del análisis terminado en escritorio y móvil. Decisiones y resultados en [`DECISIONS.md`](DECISIONS.md).
+Estado verificado el 2026-12-06: **26 tests unitarios/integración y 22 E2E pasan, sin omisiones**. Ambas extensiones se instalan de verdad en perfiles aislados y completan botón → importación → análisis automático → navegación SPA. Chrome configura la URL mediante su página de opciones; Firefox utiliza su API `browser.storage` desde el contexto real de la extensión, instalada temporalmente mediante RDP (el mismo protocolo de desarrollo que usa web-ext). Playwright no controla sus páginas internas `moz-extension://`, por eso esa preparación se hace mediante RDP, solo en el perfil de pruebas. El paquete Firefox valida con `npx --yes web-ext lint --source-dir dist/extension/firefox --no-input` sin errores (la versión 1.1 genera 11 advertencias estáticas por las plantillas HTML escapadas y el cargador de Stockfish, documentadas en DECISIONS.md). Las pruebas también cubren subpromoción, variantes locales, bookmarklet, hosting bajo subcarpeta, carga diferida de ECO, caché sin libro descargado, errores de red y cancelación de descargas. Se inspeccionaron capturas del análisis terminado en escritorio y móvil. Decisiones y resultados en [`DECISIONS.md`](DECISIONS.md).
 
 ## GitHub Pages
 

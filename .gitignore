@@ -4,6 +4,7 @@ public/engine/
 coverage/
 test-results/
 playwright-report/
+safari-project/
 *.log
 .env*
 !.env.example
