@@ -5,6 +5,7 @@ import { extname, resolve, sep } from 'node:path';
 import { makeBookmarklet } from '../../src/chesscom/share';
 
 test('analiza con WASM real, navega, muestra líneas y recupera IndexedDB', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto('/');
   await page.getByRole('button', { name: 'Mate del pastor', exact: true }).click();
@@ -15,6 +16,11 @@ test('analiza con WASM real, navega, muestra líneas y recupera IndexedDB', asyn
   await expect(page.locator('#engine-lines .engine-line')).toHaveCount(3);
   await page.locator('#move-list [data-ply="6"]').click();
   await expect(page.locator('#move-detail')).toContainText('Blunder');
+  await page.screenshot({ path: `test-results/review-desktop-${test.info().project.name}.png`, fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: `test-results/review-mobile-${test.info().project.name}.png`, fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1100 });
   await page.locator('#next').click();
   await expect(page.locator('#engine-lines')).toContainText('Jaque mate');
   await page.locator('#next').blur();
