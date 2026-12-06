@@ -4,7 +4,7 @@ globalThis.OpenChessContext = {
     try {
       const url = new URL(value);
       if (!['chess.com', 'www.chess.com'].includes(url.hostname) || url.protocol !== 'https:') return;
-      const match = /^\/(?:analysis\/)?game\/(live|daily)\/(\d+)\/?$/.exec(url.pathname) ?? /^\/(live|daily)\/game\/(\d+)\/?$/.exec(url.pathname);
+      const match = /^\/(?:analysis\/)?game\/(live|daily)\/(\d+)(?:\/review)?\/?$/.exec(url.pathname) ?? /^\/(live|daily)\/game\/(\d+)\/?$/.exec(url.pathname);
       if (match) return { url: `https://www.chess.com/game/${match[1]}/${match[2]}`, kind: match[1], id: match[2] };
     } catch { /* not a game page */ }
   },

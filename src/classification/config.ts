@@ -11,14 +11,14 @@ export const CONFIG = {
 export const CATEGORIES = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'] as const;
 export type Category = typeof CATEGORIES[number];
 export const CATEGORY: Record<Category, { label: string; icon: string; color: string }> = {
-  brilliant: { label: 'Brillante', icon: '!!', color: '#46d9ce' },
-  great: { label: 'Genial', icon: '!', color: '#80b9ff' },
-  best: { label: 'Mejor', icon: '★', color: '#b9ec91' },
-  excellent: { label: 'Excelente', icon: '✓', color: '#9bce91' },
-  good: { label: 'Bueno', icon: '•', color: '#a7b3a5' },
+  brilliant: { label: 'Brillante', icon: '!!', color: '#1baca6' },
+  great: { label: 'Genial', icon: '!', color: '#7099bc' },
+  best: { label: 'Mejor', icon: '★', color: '#81b64c' },
+  excellent: { label: 'Excelente', icon: '✓', color: '#81b64c' },
+  good: { label: 'Bueno', icon: '•', color: '#95a776' },
   book: { label: 'Libro', icon: '▤', color: '#c4af8d' },
-  inaccuracy: { label: 'Imprecisión', icon: '?!', color: '#f0d477' },
-  mistake: { label: 'Error', icon: '?', color: '#ffac69' },
-  miss: { label: 'Miss', icon: '↯', color: '#e5a1d5' },
-  blunder: { label: 'Blunder', icon: '??', color: '#ff767d' },
+  inaccuracy: { label: 'Imprecisión', icon: '?!', color: '#f7c631' },
+  mistake: { label: 'Error', icon: '?', color: '#ff984b' },
+  miss: { label: 'Miss', icon: '×', color: '#ff7763' },
+  blunder: { label: 'Blunder', icon: '??', color: '#fa412d' },
 };

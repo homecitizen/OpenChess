@@ -2,6 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const source = readFileSync('extension/shared/background.js', 'utf8');
+
+it('reconoce el enlace de revisión nativa y conserva un ID canónico estricto', () => {
+  const context = vm.createContext({ URL });
+  vm.runInContext(readFileSync('extension/shared/context.js', 'utf8'), context);
+  const link = (url: string) => vm.runInContext(`OpenChessContext.gameLink(${JSON.stringify(url)})`, context);
+  expect(link('https://www.chess.com/analysis/game/live/123/review?move=66')).toEqual({ url: 'https://www.chess.com/game/live/123', kind: 'live', id: '123' });
+  expect(link('https://evil.test/analysis/game/live/123/review')).toBeUndefined();
+  expect(link('https://www.chess.com/analysis/game/live/123/review/extra')).toBeUndefined();
+});
 describe('background MV3 Chrome y Firefox', () => {
   for (const browser of ['chrome', 'browser']) {
     it(`valida origen y abre importación ${browser}`, async () => {

@@ -47,7 +47,7 @@ test('extensión MV3: opciones, botón único, importación automática y SPA', 
     const pgn = await readFile('examples/scholars-mate.pgn', 'utf8');
     await context.route('https://api.chess.com/pub/player/test/games/**', route => route.fulfill({ json: route.request().url().endsWith('archives') ? { archives: ['https://api.chess.com/pub/player/test/games/2026/12'] } : { games: [{ url: 'https://www.chess.com/game/live/123', pgn, rules: 'chess', time_class: 'rapid', end_time: 1796515200, white: { username: 'test', result: 'win' }, black: { username: 'other', result: 'checkmated' } }] } }));
     await context.route('https://www.chess.com/**', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body><main class="player"><a href="/member/test">test</a><time datetime="2026-12-01">1 diciembre</time><h1>Partida terminada</h1></main></body></html>' }));
-    const chess = await context.newPage(); await chess.goto('https://www.chess.com/game/live/123');
+    const chess = await context.newPage(); await chess.goto('https://www.chess.com/analysis/game/live/123/review?move=6');
     await expect(chess.locator('#openchess-analyze')).toHaveCount(1);
     await chess.evaluate(() => { for (let i = 0; i < 10; i++) document.body.append(document.createElement('span')); });
     await expect(chess.locator('#openchess-analyze')).toHaveCount(1);
