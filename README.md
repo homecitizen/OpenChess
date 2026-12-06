@@ -58,6 +58,8 @@ Todos los umbrales de clasificación están en [`src/classification/config.ts`](
 
 La base [`src/data/eco.json`](src/data/eco.json) incluye **7.982 posiciones de 3.865 aperturas** de [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), bajo CC0. Reconoce FEN, prefijos y transposiciones. Se genera fuera del navegador; las posiciones intermedias heredan el nombre de la apertura ya alcanzada, no de una variante futura. La revisión exacta y procedencia están en `src/data/eco-source.json`. El build y la app no consultan ningún servicio de aperturas. Para actualizar deliberadamente: `npm run update:openings`; para reproducir, define `OPENINGS_REVISION` con el SHA de ese archivo. Los nombres de esta fuente están en inglés. No toda jugada teórica está en la base y el motor puede rechazar variantes dudosas.
 
+El build divide el libro en cinco archivos por grupos A–E, comprobados contra la fuente completa, y los descarga al iniciar un análisis nuevo. La interfaz inicial carga unos **110 KB de JavaScript (~40 KB gzip)**. Recuperar un análisis de IndexedDB evita descargar tanto el libro como el motor. La cancelación libera la interfaz incluso si la descarga de aperturas está esperando; si falla, se explica cómo reintentar.
+
 ## Un clic desde chess.com
 
 `npm run build` genera:
@@ -97,7 +99,7 @@ npm run test:e2e
 - Ejemplos: `examples/scholars-mate.pgn` y `examples/opera.pgn`. `verify:examples` guarda informes auditables en `verification/*.json` y comprueba coherencia, mates finales y límites de las métricas. Profundidad 12 por defecto para un chequeo rápido; para 16 usa `VERIFY_DEPTH=16 npm run verify:examples` en bash, o `$env:VERIFY_DEPTH='16'; npm run verify:examples` en PowerShell.
 - E2E Chromium/Firefox: Worker WASM real, caché IndexedDB tras recarga, navegación, gráfica, errores, cancelación, importación por API/fragmento con respuestas deterministas, y capturas móvil/escritorio en `test-results/`. Se ejecutan sobre el build de producción, no sobre mocks del motor.
 
-Estado al cerrar el 2026-12-06: **24 tests unitarios/integración y 15 E2E pasan**. Un caso se omite de forma explícita: la instalación real de la extensión Firefox, pendiente para la siguiente sesión. El paquete Firefox sí valida con `npx --yes web-ext lint --source-dir dist/extension/firefox --no-input` (sin errores/avisos) y su background tiene tests unitarios. La extensión Chrome completa el recorrido real instalada en un perfil aislado. Las pruebas también cubren subpromoción, variantes locales, bookmarklet y hosting bajo subcarpeta. Estado de continuación en [`DECISIONS.md`](DECISIONS.md).
+Estado verificado el 2026-12-06: **25 tests unitarios/integración y 22 E2E pasan, sin omisiones**. Ambas extensiones se instalan de verdad en perfiles aislados y completan botón → importación → análisis automático → navegación SPA. Chrome configura la URL mediante su página de opciones; Firefox utiliza su API `browser.storage` desde el contexto real de la extensión, instalada temporalmente mediante RDP (el mismo protocolo de desarrollo que usa web-ext). Playwright no controla sus páginas internas `moz-extension://`, por eso esa preparación se hace mediante RDP, solo en el perfil de pruebas. El paquete Firefox valida con `npx --yes web-ext lint --source-dir dist/extension/firefox --no-input` sin errores/avisos. Las pruebas también cubren subpromoción, variantes locales, bookmarklet, hosting bajo subcarpeta, carga diferida de ECO, caché sin libro descargado, errores de red y cancelación de descargas. Se inspeccionaron capturas del análisis terminado en escritorio y móvil. Decisiones y resultados en [`DECISIONS.md`](DECISIONS.md).
 
 ## GitHub Pages
 
@@ -116,7 +118,6 @@ No se ha creado un repositorio remoto ni publicado ningún sitio. Para otros hos
 - Sin tablebases Syzygy, sin variantes Chess960, sin entrenamiento personalizado, sin análisis de variantes manuales y sin proveedor LLM conectado por defecto.
 - La API pública puede demorar la publicación, limitar peticiones o no incluir partidas privadas/en curso. Consultar archivos muy antiguos por enlace sin mes puede tardar. No se ofrecen endpoints privados como atajo. El botón de la extensión solo abre una importación; la app necesita que exista un PGN público o pegado.
 - No se ha firmado ni distribuido la extensión en tiendas ni realizado un despliegue remoto. Las pruebas de interfaz usan respuestas de API deterministas para no depender de datos mutables.
-- Pendiente la instalación y prueba de recorrido de la extensión Firefox en un perfil real aislado. La app web sí se ha probado en Firefox. El build advierte del tamaño del chunk con la base ECO (1,2 MB, ~180 KB gzip); separar ese asset es una optimización pendiente, no un fallo del análisis.
 
 ## Estructura y licencias
 
