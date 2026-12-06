@@ -1,9 +1,10 @@
-(() => {
+globalThis.startOpenChess = () => {
   const api = globalThis.browser ?? chrome;
   let button;
   let lastUrl = '';
   function update() {
-    const context = globalThis.OpenChessContext.extract(document, location.href);
+    const finished = globalThis.OpenChessContext.finished(document, location.href);
+    const context = finished && globalThis.OpenChessContext.extract(document, location.href);
     if (!context) { button?.remove(); button = undefined; return; }
     if (button?.isConnected && lastUrl === location.href) return;
     lastUrl = location.href;
@@ -15,7 +16,7 @@
       Object.assign(button.style, { position: 'fixed', bottom: '24px', right: '24px', zIndex: '2147483000', padding: '13px 20px', borderRadius: '9px', border: '1px solid #72956a', background: '#b9ec91', color: '#1e321c', font: 'bold 14px system-ui,sans-serif', boxShadow: '0 4px 24px #0005', cursor: 'pointer' });
       button.addEventListener('click', async () => {
         const payload = globalThis.OpenChessContext.extract(document, location.href);
-        if (!payload) return;
+        if (!payload || !globalThis.OpenChessContext.finished(document, location.href)) return;
         button.disabled = true;
         try {
           const response = await api.runtime.sendMessage({ type: 'OPEN_ANALYSIS', payload });
@@ -28,9 +29,9 @@
   }
   let queued = false;
   const observer = new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; update(); }, 500); } });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
+  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-game-status', 'class'] });
   window.addEventListener('popstate', update);
   // pushState does not emit popstate; detect SPA URL changes without injecting page scripts.
   setInterval(() => { if (lastUrl !== location.href) update(); }, 1500);
   update();
-})();
+};

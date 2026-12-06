@@ -8,6 +8,7 @@ test('extensión MV3: opciones, botón único, importación automática y SPA', 
   let context: BrowserContext;
   let addons: FirefoxAddons | undefined;
   let optionsUrl: string;
+  let firefoxConsole: string | undefined;
   if (info.project.name === 'chromium') {
     const path = resolve('dist/extension/chrome');
     context = await chromium.launchPersistentContext(info.outputPath('extension-profile'), {
@@ -32,6 +33,7 @@ test('extensión MV3: opciones, botón único, importación automática y SPA', 
       if (!addon?.manifestURL) throw new Error('Installed Firefox extension has no manifest URL');
       optionsUrl = new URL('options.html', addon.manifestURL).href;
       const consoleActor = await addons!.backgroundConsole(addon.actor);
+      firefoxConsole = consoleActor;
       await addons!.evaluate(consoleActor, "browser.storage.local.set({appUrl:'http://127.0.0.1:4173/'}).then(()=>browser.storage.local.get('appUrl')).then(settings=>{globalThis.__openChessTestUrl=settings.appUrl;})");
       await expect.poll(async () => (await addons!.evaluate(consoleActor, 'globalThis.__openChessTestUrl')).result).toBe('http://127.0.0.1:4173/');
     } catch (error) { addons?.close(); await context.close(); throw error; }
@@ -53,6 +55,45 @@ test('extensión MV3: opciones, botón único, importación automática y SPA', 
     await expect(app.locator('#status')).toContainText('Análisis completo', { timeout: 120000 });
     await expect(app.locator('#summary')).toBeVisible();
     await chess.evaluate(() => history.pushState({}, '', '/member/test'));
+    await expect(chess.locator('#openchess-analyze')).toHaveCount(0);
+    // The default package works without a web server or a published game archive.
+    if (info.project.name === 'chromium') {
+      const settings = await context.newPage(); await settings.goto(optionsUrl);
+      await settings.locator('#app-url').fill(''); await settings.locator('button').click();
+      await expect(settings.locator('#status')).toContainText('incluido');
+    } else {
+      await addons!.evaluate(firefoxConsole!, "browser.storage.local.remove('appUrl')");
+    }
+    const moveRows = [['e4', 'e5'], ['Qh5', '<span class="icon-font-chess knight"></span>c6'], ['Bc4', 'Nf6'], ['Qxf7#']]
+      .map((moves, i) => `<div class="move-list-row"><span class="move-number">${i + 1}.</span>${moves.map(move => `<span class="node">${move}</span>`).join('')}</div>`).join('');
+    await context.route('https://www.chess.com/play/online', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><main data-game-status="playing"><a href="/member/test">test</a><a href="/member/other">other</a>${moveRows}</main>` }));
+    await chess.goto('https://www.chess.com/play/online');
+    await expect(chess.locator('#openchess-analyze')).toHaveCount(0);
+    await chess.locator('main').evaluate(element => element.setAttribute('data-game-status', 'finished'));
+    await expect(chess.locator('#openchess-analyze')).toHaveCount(1);
+    // Block the public API entirely: the rendered moves must be sufficient.
+    await context.route('https://api.chess.com/**', route => route.abort());
+    const embeddedPending = info.project.name === 'chromium' ? context.waitForEvent('page') : undefined;
+    await chess.locator('#openchess-analyze').click();
+    if (info.project.name === 'chromium') {
+      const embedded = await embeddedPending!;
+      await expect(embedded).toHaveURL(/chrome-extension:\/\/[^/]+\/app\/index.html/);
+      await expect(embedded.locator('#status')).toContainText('Análisis completo', { timeout: 120000 });
+      await expect(embedded.locator('#summary')).toBeVisible();
+    } else {
+      // Firefox privileged extension pages are observed through RDP, like its options.
+      await expect.poll(() => addons!.consoleForUrl('/app/index.html')).toBeTruthy();
+      const appConsole = addons!.consoleForUrl('/app/index.html')!;
+      let state: { status: string; error: string };
+      await expect.poll(async () => {
+        const result = await addons!.evaluate(appConsole, 'JSON.stringify({status:document.querySelector("#status")?.textContent,error:document.querySelector("#error")?.textContent})');
+        state = JSON.parse(String(result.result));
+        return state.error ? `ERROR ${state.error}` : state.status;
+      }, { timeout: 120000 }).toMatch(/Análisis completo|ERROR/);
+      expect(state!.error).toBe('');
+      expect(state!.status).toContain('Análisis completo');
+    }
+    await chess.locator('main').evaluate(element => element.setAttribute('data-game-status', 'playing'));
     await expect(chess.locator('#openchess-analyze')).toHaveCount(0);
   } finally { addons?.close(); await context.close(); }
 });

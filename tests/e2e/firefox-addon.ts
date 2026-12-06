@@ -17,6 +17,7 @@ export class FirefoxAddons {
   private buffer = Buffer.alloc(0);
   private pending = new Map<string, { resolve: (value: Packet) => void; reject: (error: Error) => void }>();
   private events = new Set<(packet: Packet) => void>();
+  private frames = new Map<string, { actor: string; url?: string; consoleActor?: string }>();
   private constructor(private socket: Socket) {}
 
   static connect(port: number): Promise<FirefoxAddons> {
@@ -43,6 +44,11 @@ export class FirefoxAddons {
           catch { clearTimeout(timer); const error = new Error('Invalid Firefox RDP JSON'); reject(error); client.fail(error); socket.destroy(); return; }
           if (packet.applicationType === 'browser') { clearTimeout(timer); resolve(client); }
           if (typeof packet.type === 'string') {
+            if (packet.type === 'target-available-form') {
+              const frame = packet.target as { actor: string; url?: string; consoleActor?: string };
+              client.frames.set(frame.actor, frame);
+            }
+            if (packet.type === 'target-destroyed-form') client.frames.delete((packet.target as { actor: string }).actor);
             client.events.forEach(listener => listener(packet));
             continue;
           }
@@ -96,6 +102,9 @@ export class FirefoxAddons {
     const packet = await result;
     if (packet.hasException || packet.exceptionMessage) throw new Error(`Firefox extension evaluation: ${packet.exceptionMessage}`);
     return packet;
+  }
+  consoleForUrl(fragment: string): string | undefined {
+    return [...this.frames.values()].find(frame => frame.url?.includes(fragment))?.consoleActor;
   }
   close() { this.socket.destroy(); }
 }

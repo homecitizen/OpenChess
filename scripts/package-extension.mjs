@@ -1,6 +1,14 @@
 import { cp, mkdir, writeFile, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
+import { build } from 'vite';
+
+const contentBuild = await build({
+  configFile: false, publicDir: false, logLevel: 'error',
+  build: { write: false, lib: { entry: 'extension/shared/entry.js', formats: ['iife'], name: 'OpenChessExtension' } },
+});
+const contentOutputs = Array.isArray(contentBuild) ? contentBuild : [contentBuild];
+const contentCode = contentOutputs.flatMap(output => output.output).find(file => file.type === 'chunk').code;
 
 await cp('LICENSE', 'dist/LICENSE');
 await cp('THIRD_PARTY_NOTICES.md', 'dist/THIRD_PARTY_NOTICES.md');
@@ -17,7 +25,16 @@ function crc32(data) {
 }
 async function zipDirectory(directory) {
   const records = []; const central = []; let offset = 0;
-  for (const file of (await readdir(directory)).sort()) {
+  async function filesIn(folder, prefix = '') {
+    const result = [];
+    for (const item of await readdir(folder, { withFileTypes: true })) {
+      const name = prefix + item.name;
+      if (item.isDirectory()) result.push(...await filesIn(join(folder, item.name), name + '/'));
+      else result.push(name);
+    }
+    return result;
+  }
+  for (const file of (await filesIn(directory)).sort()) {
     const name = Buffer.from(file); const data = await readFile(join(directory, file)); const compressed = deflateRawSync(data); const crc = crc32(data);
     const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0x800, 6); local.writeUInt16LE(8, 8); local.writeUInt16LE(0x21, 12); local.writeUInt32LE(crc, 14); local.writeUInt32LE(compressed.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(name.length, 26);
     records.push(local, name, compressed);
@@ -31,6 +48,11 @@ async function zipDirectory(directory) {
 for (const browser of ['chrome', 'firefox']) {
   const dest = `dist/extension/${browser}`; await mkdir(dest, { recursive: true });
   await cp('extension/shared', dest, { recursive: true });
+  await writeFile(`${dest}/content-bundle.js`, contentCode);
+  await mkdir(`${dest}/app`, { recursive: true });
+  for (const name of ['assets', 'engine', 'index.html', 'favicon.svg', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CHESS_JS_LICENSE', 'IDB_LICENSE', 'ECO-LICENSE.txt', 'eco-source.json']) {
+    await cp(`dist/${name}`, `${dest}/app/${name}`, { recursive: true });
+  }
   await cp(`extension/${browser}/manifest.json`, `${dest}/manifest.json`);
   await writeFile(`dist/extension/${browser}.zip`, await zipDirectory(dest));
   console.log(`Extensión ${browser}: ${dest}.zip`);
