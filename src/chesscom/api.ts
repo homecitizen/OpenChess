@@ -46,7 +46,9 @@ export function parseGameLink(input: string): GameLink {
   let url: URL;
   try { url = new URL(input); } catch { throw new Error('Pega un enlace completo de una partida de chess.com.'); }
   if (!['chess.com', 'www.chess.com'].includes(url.hostname) || url.protocol !== 'https:') throw new Error('El enlace debe ser https://www.chess.com/game/live/… o /game/daily/…');
-  const match = /^\/(?:analysis\/)?game\/(live|daily)\/(\d+)\/?$/.exec(url.pathname) ?? /^\/(live|daily)\/game\/(\d+)\/?$/.exec(url.pathname);
+  const match = /^\/(?:analysis\/)?game\/(live|daily)\/(\d+)(?:\/review)?\/?$/.exec(url.pathname) ?? /^\/(live|daily)\/game\/(\d+)\/?$/.exec(url.pathname);
+  const current = /^\/(?:analysis\/)?game\/(\d+)(?:\/review)?\/?$/.exec(url.pathname);
+  if (current) return { kind: 'live', id: current[1], url: `https://www.chess.com/game/live/${current[1]}` };
   if (!match) throw new Error('El enlace no identifica una partida. Abre una partida terminada y copia su enlace.');
   return { kind: match[1] as 'live' | 'daily', id: match[2], url: `https://www.chess.com/game/${match[1]}/${match[2]}` };
 }
@@ -61,5 +63,5 @@ export async function fetchGameByLink(link: string, user: string, month?: string
     const found = games.find(game => { try { const ref = parseGameLink(game.url); return ref.id === target.id && ref.kind === target.kind; } catch { return false; } });
     if (found) return found;
   }
-  throw new Error('La partida no aparece en los archivos consultados. Comprueba el usuario y el mes; las partidas recientes pueden tardar en publicarse. También puedes pegar el PGN.');
+  throw new Error('La partida todavía no aparece en los archivos públicos consultados. Si usas la extensión, vuelve a la partida terminada de Chess.com y pulsa «Analizar gratis»: intentará leer Compartir → PGN directamente. También puedes copiar ese PGN y pegarlo aquí.');
 }

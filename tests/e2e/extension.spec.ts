@@ -2,6 +2,7 @@ import { chromium, firefox, expect, test, type BrowserContext } from '@playwrigh
 import { resolve } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { FirefoxAddons, freePort } from './firefox-addon';
+import { escapeHtml } from '../../src/ui/dom';
 
 test('extensión MV3: opciones, botón único, importación automática y SPA', async ({ playwright }, info) => {
   expect(playwright.chromium).toBeDefined();
@@ -93,6 +94,29 @@ test('extensión MV3: opciones, botón único, importación automática y SPA', 
       expect(state!.error).toBe('');
       expect(state!.status).toContain('Análisis completo');
     }
+    // A just-finished game may not exist in PubAPI and the current move list may
+    // be incomplete. Exercise the official Share → PGN UI with API blocked.
+    if (info.project.name === 'chromium') {
+      const settings = await context.newPage(); await settings.goto(optionsUrl);
+      await settings.locator('#app-url').fill('http://127.0.0.1:4173/'); await settings.locator('button').click();
+      await expect(settings.locator('#status')).toContainText('Guardado');
+    } else {
+      await addons!.evaluate(firefoxConsole!, "browser.storage.local.set({appUrl:'http://127.0.0.1:4173/'})");
+      await expect.poll(async () => (await addons!.evaluate(firefoxConsole!, "browser.storage.local.get('appUrl').then(s=>globalThis.__shareAppUrl=s.appUrl);globalThis.__shareAppUrl")).result).toBe('http://127.0.0.1:4173/');
+    }
+    const sharedPgn = pgn.replace('[Site "Local"]', '[Site "Local"]\n[Link "https://www.chess.com/game/124"]');
+    await context.route('https://www.chess.com/game/124', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><main><h1>Partida terminada</h1><a href="/member/test">test</a>
+      <button aria-label="Compartir" onclick="document.querySelector('#share-dialog').hidden=false">Compartir</button>
+      <div id="share-dialog" role="dialog" hidden><button aria-label="Cerrar" onclick="document.querySelector('#share-dialog').hidden=true">Cerrar</button><button id="tab-pgn" onclick="document.querySelector('#official-pgn').hidden=false">PGN</button><textarea id="official-pgn" hidden>${escapeHtml(sharedPgn)}</textarea></div></main>` }));
+    await chess.goto('https://www.chess.com/game/124');
+    await expect(chess.locator('#openchess-analyze')).toHaveCount(1);
+    const sharedPending = context.waitForEvent('page');
+    await chess.locator('#openchess-analyze').click();
+    const sharedApp = await sharedPending;
+    await expect(sharedApp.locator('#status')).toContainText('Análisis completo', { timeout: 120000 });
+    await expect(sharedApp.locator('#pgn')).toHaveValue(/\[Link "https:\/\/www.chess.com\/game\/124"\]/);
+    await expect(chess.locator('#share-dialog')).toBeHidden();
+    await expect(sharedApp.locator('#summary')).toBeVisible();
     await chess.locator('main').evaluate(element => element.setAttribute('data-game-status', 'playing'));
     await expect(chess.locator('#openchess-analyze')).toHaveCount(0);
   } finally { addons?.close(); await context.close(); }

@@ -6,13 +6,15 @@ describe('importación chess.com', () => {
   it('admite enlaces de partida/análisis y bloquea otros hosts', () => {
     expect(parseGameLink('https://www.chess.com/analysis/game/live/123?tab=review').id).toBe('123');
     expect(parseGameLink('https://www.chess.com/live/game/123').kind).toBe('live');
+    expect(parseGameLink('https://www.chess.com/game/123').url).toBe('https://www.chess.com/game/live/123');
+    expect(parseGameLink('https://www.chess.com/analysis/game/live/123/review').id).toBe('123');
     expect(() => parseGameLink('https://chess.com.evil.test/game/live/123')).toThrow();
     expect(() => parseGameLink('javascript:alert(1)')).toThrow();
   });
   it('busca en archivos públicos y conserva PGN', async () => {
     const pgn = '1. e4 e5 *';
     const fetch = vi.fn().mockResolvedValueOnce(Response.json({ archives: ['https://api.chess.com/pub/player/test/games/2026/12'] }))
-      .mockResolvedValueOnce(Response.json({ games: [{ pgn, url: 'https://www.chess.com/game/live/123', rules: 'chess', white: { username: 'test' }, black: { username: 'other' }, end_time: 5 }] }));
+      .mockResolvedValueOnce(Response.json({ games: [{ pgn, url: 'https://www.chess.com/game/123', rules: 'chess', white: { username: 'test' }, black: { username: 'other' }, end_time: 5 }] }));
     vi.stubGlobal('fetch', fetch);
     expect((await fetchGameByLink('https://www.chess.com/game/live/123', 'test')).pgn).toBe(pgn);
     expect(fetch.mock.calls[1][0]).toBe('https://api.chess.com/pub/player/test/games/2026/12');

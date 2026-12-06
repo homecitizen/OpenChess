@@ -15,14 +15,19 @@ globalThis.startOpenChess = () => {
       button.setAttribute('aria-label', 'Analizar gratis con OpenChess');
       Object.assign(button.style, { position: 'fixed', bottom: '24px', right: '24px', zIndex: '2147483000', padding: '13px 20px', borderRadius: '9px', border: '1px solid #72956a', background: '#b9ec91', color: '#1e321c', font: 'bold 14px system-ui,sans-serif', boxShadow: '0 4px 24px #0005', cursor: 'pointer' });
       button.addEventListener('click', async () => {
-        const payload = globalThis.OpenChessContext.extract(document, location.href);
-        if (!payload || !globalThis.OpenChessContext.finished(document, location.href)) return;
-        button.disabled = true;
+        if (!globalThis.OpenChessContext.finished(document, location.href)) return;
+        const href = location.href;
+        const clicked = button;
+        clicked.disabled = true;
         try {
+          clicked.textContent = 'Leyendo partida…';
+          const payload = await globalThis.OpenChessContext.exportContext(document, href);
+          if (!payload || location.href !== href || !globalThis.OpenChessContext.finished(document, href)) throw new Error('Partida cambiada');
           const response = await api.runtime.sendMessage({ type: 'OPEN_ANALYSIS', payload });
-          if (response?.error) { button.textContent = response.error; setTimeout(() => { if (button) button.textContent = '♞  Analizar gratis'; }, 6000); }
-        } catch { button.textContent = 'Recarga la página para usar OpenChess'; }
-        finally { if (button) button.disabled = false; }
+          if (response?.error) { clicked.textContent = response.error; setTimeout(() => { if (clicked.isConnected) clicked.textContent = '♞  Analizar gratis'; }, 6000); }
+          else clicked.textContent = '♞  Analizar gratis';
+        } catch { clicked.textContent = 'Recarga la página para usar OpenChess'; }
+        finally { clicked.disabled = false; }
       });
       document.body.append(button);
     }
