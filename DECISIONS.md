@@ -18,27 +18,35 @@
 - Verificados ambos PGN con Stockfish real a profundidad 16: Morphy 98,4 / rivales 79,9; pastor blancas 89,3 / negras 16,9. Se guardan scores, etiquetas y pérdidas por jugada en verification/. Las cifras varían si se cambia la profundidad o el motor.
 - Se sustituyó la selección ECO manual inicial por 3.865 aperturas / 7.982 posiciones de lichess-org/chess-openings (CC0), fijadas al SHA de eco-source.json. Los FEN se generan fuera del navegador para evitar miles de reproducciones PGN al abrir. Los prefijos heredan el nombre ya alcanzado. El libro no prevalece si hay mate: la base también contiene trampas como el mate del loco. Versión de caché incrementada a 2.
 
-## Punto de continuación · pausa solicitada el 2026-12-06
+## Cierre verificado · 2026-12-06
 
-El usuario pide cerrar para continuar mañana. No publicar ni abrir tareas nuevas. Se conserva una versión compilable y funcional.
+El usuario reanudó el trabajo tras la pausa. Se completaron la instalación real de Firefox, la revisión visual del análisis terminado y la optimización del libro ECO.
 
-### Verificado
+### Decisiones al reanudar
 
-- 24 tests unitarios/integración pasan, con Stockfish WASM real en Node, mates fallados y sacrificio real de Morphy incluidos.
-- Build y lint pasan. Las extensiones Chrome/Firefox se generan como carpetas y ZIP en dist/extension/.
-- Suite E2E: 15 casos pasan, 1 omitido explícitamente para la instalación real Firefox. La app web pasa en Chromium y Firefox: WASM, IndexedDB tras recarga, importación API/fragmento, teclado/gráfica, cancelación, móvil/escritorio, interacción con piezas, variantes y subpromoción.
-- Se probó el build en /chess-analyzer/ con un servidor estático real: funciona el Worker y el WASM bajo subcarpeta.
-- Bookmarklet probado con contexto visible. Extensión Chrome instalada en perfil aislado: opciones → botón único en fixture chess.com → importación → análisis automático → navegación SPA.
-- Paquete Firefox: web-ext lint 10.9.0, cero errores/avisos; background con API browser/chrome probado por unitarios.
-- Ambos PGN a profundidad 16: informes guardados en verification/. README, licencias y workflow GitHub Pages preparados.
+- Firefox se instala temporalmente en un perfil aislado mediante su RDP local: getRoot → addonsActor → installTemporaryAddon. El test consulta los targets de la extensión, descarta el documento vacío del depurador y configura su API browser.storage desde el contexto real. Los clics en chess.com y el análisis posterior se prueban con Playwright. No se toca ningún perfil ni preferencia del usuario y no se desactiva la firma de extensiones. Chrome configura su URL por la página de opciones. Las páginas internas de Firefox no se instrumentan con Playwright.
+- El libro ECO se divide en cinco grupos A–E, derivados de eco.json por prepare-openings.mjs. Se regeneran al actualizar la fuente y antes de dev/build. Un test comprueba igualdad completa de posiciones y etiquetas. El algoritmo y los informes de precisión no cambian.
+- El núcleo y el libro se importan al analizar, después de consultar IndexedDB. El JavaScript inicial baja de ~1,2 MB a ~110 KB (~40 KB gzip). Ningún chunk supera 350 KB y desaparece el aviso de Vite. La caché evita las descargas del libro y del motor.
+- La cancelación deja de esperar una importación lenta inmediatamente; los errores posteriores quedan observados sin sobrescribir el estado cancelado. El manifiesto del motor también recibe AbortSignal. Si falla la descarga del núcleo o del libro se muestra un error en español con instrucciones para recargar.
+- Las capturas esperan a que terminen las animaciones del tablero, para inspeccionar posiciones reales sin piezas a medio movimiento.
 
-### Pendiente para mañana
+### Verificación final
 
-1. Verificar instalación y recorrido real de la extensión Firefox. La carga de XPI copiado al perfil no quedó instalada; automatizar about:debugging con Playwright quedó esperando la navegación interna. Estos intentos se retiraron de la suite estable. Siguiente vía razonable: cargar temporalmente mediante Firefox RDP, como hace web-ext (getRoot → addonsActor → installTemporaryAddon), en un perfil aislado, y usar Playwright para el flujo. No hace falta modificar preferencias ni perfiles del usuario.
-2. Revisar la interfaz de análisis completado visualmente (ya se inspeccionaron capturas inicial/móvil; la funcionalidad completa tiene E2E). Opcional: separar la base ECO en un asset/chunk para evitar el aviso informativo de Vite por JS de 1,2 MB (180 KB gzip); no falla el build.
-3. Decidir/publicar un remoto y GitHub Pages solo si el usuario lo solicita. No existe remoto, alojamiento ni firma de tiendas. La app se ejecuta con npm run dev; build estático en dist/.
+- Build y lint pasan, sin avisos de tamaño de Vite.
+- 25 tests unitarios/integración pasan: Stockfish WASM real en Node, perspectivas, MultiPV, búsquedas restringidas, mates fallados, sacrificio de Morphy, repeticiones, cancelación y fidelidad de los fragmentos ECO.
+- 22 casos E2E pasan, sin omisiones: app y extensiones reales en Chromium/Firefox, WASM, caché, red lenta/error de descarga, importación API/fragmento, navegación, gráfica, cancelación, móvil/escritorio, piezas, variantes, subpromoción, bookmarklet y hosting en /chess-analyzer/.
+- Firefox: instalación temporal confirmada y manifiesto sin avisos; web-ext lint 10.9.0 sin errores ni avisos. La configuración de la prueba usa la API real de la extensión; la página de opciones se cubre en Chrome y sus fuentes son compartidas.
+- Se inspeccionaron visualmente las capturas del análisis terminado en escritorio y móvil. Se guardan en test-results/ al ejecutar E2E.
+- Los dos PGN se volvieron a analizar a profundidad 16: Morphy 98,4 / rivales 79,9; pastor blancas 89,3 / negras 16,9. Informes completos en verification/.
 
-### Comandos al retomar
+### Entrega y límites
+
+- No quedan tareas obligatorias de implementación o verificación pendientes. Las etiquetas especiales son heurísticas transparentes; la precisión y la fuerza del motor tienen los límites descritos en README.
+- Los enlaces sin contexto requieren el usuario de un jugador porque la API pública no resuelve IDs directamente. La extensión y el bookmarklet aportan el contexto visible cuando está disponible.
+- Se entregan carpetas y ZIP Chrome/Firefox en dist/extension/, más el build estático completo en dist/. La URL del despliegue se configura una vez en la extensión.
+- No se ha creado un remoto, publicado GitHub Pages ni firmado extensiones en tiendas: el encargo solicita una app desplegable e instrucciones, y no aporta un destino de publicación. README y el workflow permiten hacerlo posteriormente.
+
+### Comandos
 
 ```powershell
 npm run dev
