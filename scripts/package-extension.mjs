@@ -45,7 +45,7 @@ async function zipDirectory(directory) {
   end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(central.length / 2, 8); end.writeUInt16LE(central.length / 2, 10); end.writeUInt32LE(directoryBytes.length, 12); end.writeUInt32LE(offset, 16);
   return Buffer.concat([...records, directoryBytes, end]);
 }
-for (const browser of ['chrome', 'firefox']) {
+for (const browser of ['chrome', 'firefox', 'safari']) {
   const dest = `dist/extension/${browser}`; await mkdir(dest, { recursive: true });
   await cp('extension/shared', dest, { recursive: true });
   await writeFile(`${dest}/content-bundle.js`, contentCode);

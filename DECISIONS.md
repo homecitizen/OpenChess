@@ -70,3 +70,14 @@ npm run test:e2e
 ```
 
 E2E requiere acceso a sockets locales; en este entorno hay que usar la ejecución permitida fuera del sandbox de red. No iniciar suites E2E simultáneas: comparten test-results/.
+
+## Revisión visual y Safari · 2026-12-06
+
+- Se adoptan los tonos carbón/verde y la distribución de las capturas del usuario: tablero de madera a la izquierda; resumen y revisión en el panel derecho. Las diez categorías permanecen en la pestaña Resumen y no en un bloque al pie. En móvil se apila el panel para conservar un tablero usable.
+- Se mantiene Chessground con piezas Cburnett de licencia abierta; la madera se genera con SVG procedural propio. No se descargan ni incluyen los recursos propietarios de Chess.com. No se promete una copia exacta de sus piezas ni sus clasificaciones.
+- La pestaña Jugadas muestra icono y nombre por movimiento. La tarjeta superior añade SAN, tipo, evaluación y mejor alternativa. Un distintivo sobre la casilla de llegada respeta el giro del tablero; se oculta al probar variantes sin evaluar. La gráfica usa puntos con los colores de clasificación.
+- Al finalizar se oculta el importador, recuperable mediante Importar partida. Resumen es la vista inicial; Empezar revisión y la navegación abren Jugadas.
+- Evaluación, reglas, umbrales, precisión y caché del motor no cambian. El trabajo ocurre en la CPU local mediante WASM/Worker, sin servidor de análisis ni sincronización entre dispositivos.
+- Se añade un paquete fuente Safari MV3 (background scripts/module) y un script de conversión para macOS/Xcode, compatible con el nombre actual safari-web-extension-packager y el anterior converter. La firma, instalación y ejecución real en Safari quedan pendientes de un Mac: este entorno Windows no permite verificarlas. Se documenta ese límite explícitamente; el ZIP no se anuncia como una app de Mac instalable.
+- Durante la comprobación en el Brave del usuario se detectó la ruta /analysis/game/live/{id}/review. Se normaliza al enlace público canónico y se añade una regresión unitaria y E2E, conservando el filtro de partidas terminadas.
+- Verificación: build y lint pasan; 26 unitarios/integración pasan; 22 E2E pasan en Chromium/Firefox y se repiten los dos casos de extensión tras corregir la ruta /review. Capturas de Resumen, Jugadas y móvil inspeccionadas. Extensión 1.2.0 recargada en el Brave del usuario.
