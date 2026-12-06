@@ -1,0 +1,434 @@
+{
+  "engine": "stockfish-19.0.1-lite-single",
+  "depth": 12,
+  "players": {
+    "w": {
+      "accuracy": 97.14816851597737,
+      "counts": {
+        "brilliant": 2,
+        "great": 4,
+        "best": 7,
+        "excellent": 0,
+        "good": 1,
+        "book": 2,
+        "inaccuracy": 0,
+        "mistake": 1,
+        "miss": 0,
+        "blunder": 0
+      }
+    },
+    "b": {
+      "accuracy": 85.05436148300291,
+      "counts": {
+        "brilliant": 0,
+        "great": 1,
+        "best": 4,
+        "excellent": 0,
+        "good": 3,
+        "book": 2,
+        "inaccuracy": 3,
+        "mistake": 3,
+        "miss": 0,
+        "blunder": 0
+      }
+    }
+  },
+  "moves": [
+    {
+      "ply": 1,
+      "san": "e4",
+      "category": "book",
+      "loss": 0,
+      "best": "e2e4",
+      "score": {
+        "type": "cp",
+        "value": 31
+      },
+      "reason": "B00 · Apertura de peón de rey"
+    },
+    {
+      "ply": 2,
+      "san": "e5",
+      "category": "book",
+      "loss": 0.918,
+      "best": "e7e6",
+      "score": {
+        "type": "cp",
+        "value": 35
+      },
+      "reason": "C20 · Juego abierto"
+    },
+    {
+      "ply": 3,
+      "san": "Nf3",
+      "category": "book",
+      "loss": 0,
+      "best": "g1f3",
+      "score": {
+        "type": "cp",
+        "value": 38
+      },
+      "reason": "C40 · Caballo de rey"
+    },
+    {
+      "ply": 4,
+      "san": "d6",
+      "category": "book",
+      "loss": 2.47,
+      "best": "b8c6",
+      "score": {
+        "type": "cp",
+        "value": 55
+      },
+      "reason": "C41 · Defensa Philidor"
+    },
+    {
+      "ply": 5,
+      "san": "d4",
+      "category": "best",
+      "loss": 0,
+      "best": "d2d4",
+      "score": {
+        "type": "cp",
+        "value": 49
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 6,
+      "san": "Bg4",
+      "category": "inaccuracy",
+      "loss": 3.799,
+      "best": "b8d7",
+      "score": {
+        "type": "cp",
+        "value": 92
+      },
+      "reason": "Había una continuación más precisa."
+    },
+    {
+      "ply": 7,
+      "san": "dxe5",
+      "category": "best",
+      "loss": 0,
+      "best": "d4e5",
+      "score": {
+        "type": "cp",
+        "value": 116
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 8,
+      "san": "Bxf3",
+      "category": "inaccuracy",
+      "loss": 4.79,
+      "best": "b8d7",
+      "score": {
+        "type": "cp",
+        "value": 155
+      },
+      "reason": "Había una continuación más precisa."
+    },
+    {
+      "ply": 9,
+      "san": "Qxf3",
+      "category": "best",
+      "loss": 0,
+      "best": "d1f3",
+      "score": {
+        "type": "cp",
+        "value": 170
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 10,
+      "san": "dxe5",
+      "category": "best",
+      "loss": 0,
+      "best": "d6e5",
+      "score": {
+        "type": "cp",
+        "value": 161
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 11,
+      "san": "Bc4",
+      "category": "good",
+      "loss": 1.839,
+      "best": "f3b3",
+      "score": {
+        "type": "cp",
+        "value": 159
+      },
+      "reason": "Mantiene la mayor parte de las posibilidades de la posición."
+    },
+    {
+      "ply": 12,
+      "san": "Nf6",
+      "category": "mistake",
+      "loss": 9.058,
+      "best": "d8f6",
+      "score": {
+        "type": "cp",
+        "value": 236
+      },
+      "reason": "La jugada cede una ventaja importante al rival."
+    },
+    {
+      "ply": 13,
+      "san": "Qb3",
+      "category": "best",
+      "loss": 0,
+      "best": "f3b3",
+      "score": {
+        "type": "cp",
+        "value": 223
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 14,
+      "san": "Qe7",
+      "category": "inaccuracy",
+      "loss": 6.582,
+      "best": "f8c5",
+      "score": {
+        "type": "cp",
+        "value": 324
+      },
+      "reason": "Había una continuación más precisa."
+    },
+    {
+      "ply": 15,
+      "san": "Nc3",
+      "category": "mistake",
+      "loss": 8.277,
+      "best": "b3b7",
+      "score": {
+        "type": "cp",
+        "value": 192
+      },
+      "reason": "La jugada cede una ventaja importante al rival."
+    },
+    {
+      "ply": 16,
+      "san": "c6",
+      "category": "best",
+      "loss": 0,
+      "best": "c7c6",
+      "score": {
+        "type": "cp",
+        "value": 224
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 17,
+      "san": "Bg5",
+      "category": "best",
+      "loss": 0,
+      "best": "c1g5",
+      "score": {
+        "type": "cp",
+        "value": 217
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 18,
+      "san": "b5",
+      "category": "mistake",
+      "loss": 10.716,
+      "best": "e7c7",
+      "score": {
+        "type": "cp",
+        "value": 405
+      },
+      "reason": "La jugada cede una ventaja importante al rival."
+    },
+    {
+      "ply": 19,
+      "san": "Nxb5",
+      "category": "great",
+      "loss": 0,
+      "best": "c3b5",
+      "score": {
+        "type": "cp",
+        "value": 384
+      },
+      "reason": "Única continuación claramente superior que conserva o cambia el resultado."
+    },
+    {
+      "ply": 20,
+      "san": "cxb5",
+      "category": "mistake",
+      "loss": 10.956,
+      "best": "b8a6",
+      "score": {
+        "type": "cp",
+        "value": 583
+      },
+      "reason": "La jugada cede una ventaja importante al rival."
+    },
+    {
+      "ply": 21,
+      "san": "Bxb5+",
+      "category": "great",
+      "loss": 0,
+      "best": "c4b5",
+      "score": {
+        "type": "cp",
+        "value": 463
+      },
+      "reason": "Única continuación claramente superior que conserva o cambia el resultado."
+    },
+    {
+      "ply": 22,
+      "san": "Nbd7",
+      "category": "good",
+      "loss": 1.986,
+      "best": "e8d8",
+      "score": {
+        "type": "cp",
+        "value": 668
+      },
+      "reason": "Mantiene la mayor parte de las posibilidades de la posición."
+    },
+    {
+      "ply": 23,
+      "san": "O-O-O",
+      "category": "best",
+      "loss": 0,
+      "best": "e1c1",
+      "score": {
+        "type": "cp",
+        "value": 547
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 24,
+      "san": "Rd8",
+      "category": "good",
+      "loss": 1.365,
+      "best": "e7c5",
+      "score": {
+        "type": "cp",
+        "value": 657
+      },
+      "reason": "Mantiene la mayor parte de las posibilidades de la posición."
+    },
+    {
+      "ply": 25,
+      "san": "Rxd7",
+      "category": "brilliant",
+      "loss": 0,
+      "best": "d1d7",
+      "score": {
+        "type": "cp",
+        "value": 638
+      },
+      "reason": "Sacrificio real aceptado en la línea del motor, con compensación suficiente."
+    },
+    {
+      "ply": 26,
+      "san": "Rxd7",
+      "category": "best",
+      "loss": 0,
+      "best": "d8d7",
+      "score": {
+        "type": "cp",
+        "value": 669
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 27,
+      "san": "Rd1",
+      "category": "great",
+      "loss": 0,
+      "best": "h1d1",
+      "score": {
+        "type": "cp",
+        "value": 626
+      },
+      "reason": "Única continuación claramente superior que conserva o cambia el resultado."
+    },
+    {
+      "ply": 28,
+      "san": "Qe6",
+      "category": "good",
+      "loss": 1.455,
+      "best": "e7b4",
+      "score": {
+        "type": "cp",
+        "value": 757
+      },
+      "reason": "Mantiene la mayor parte de las posibilidades de la posición."
+    },
+    {
+      "ply": 29,
+      "san": "Bxd7+",
+      "category": "best",
+      "loss": 0,
+      "best": "b5d7",
+      "score": {
+        "type": "cp",
+        "value": 1059
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 30,
+      "san": "Nxd7",
+      "category": "great",
+      "loss": 0,
+      "best": "f6d7",
+      "score": {
+        "type": "cp",
+        "value": 269
+      },
+      "reason": "Única continuación claramente superior que conserva o cambia el resultado."
+    },
+    {
+      "ply": 31,
+      "san": "Qb8+",
+      "category": "brilliant",
+      "loss": 0,
+      "best": "b3b8",
+      "score": {
+        "type": "mate",
+        "value": 2
+      },
+      "reason": "Sacrificio real aceptado en la línea del motor, con compensación suficiente."
+    },
+    {
+      "ply": 32,
+      "san": "Nxb8",
+      "category": "best",
+      "loss": 0,
+      "best": "d7b8",
+      "score": {
+        "type": "mate",
+        "value": 1
+      },
+      "reason": "Primera elección de Stockfish a esta profundidad."
+    },
+    {
+      "ply": 33,
+      "san": "Rd8#",
+      "category": "great",
+      "loss": 0,
+      "best": "d1d8",
+      "score": {
+        "type": "mate",
+        "value": 1
+      },
+      "reason": "Única continuación claramente superior que conserva o cambia el resultado."
+    }
+  ]
+}

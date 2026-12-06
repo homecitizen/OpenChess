@@ -1,0 +1,54 @@
+import { Chess, type Color } from 'chess.js';
+import type { Game } from '../chess/game';
+import { uci } from '../chess/game';
+import type { Engine, EngineLine, Evaluation } from '../engine/types';
+import { classify, type Grade } from '../classification/classify';
+import { CATEGORIES, type Category } from '../classification/config';
+import { gameAccuracy, winPercent } from '../classification/accuracy';
+import { explainMove, type Explanation } from '../explanations/explain';
+
+export interface AnalyzedMove extends Grade { ply: number; san: string; uci: string; color: Color; playedLine: EngineLine; explanation: Explanation }
+export interface PlayerSummary { accuracy: number | null; counts: Record<Category, number> }
+export interface Analysis { game: Game; depth: number; positions: Evaluation[]; moves: AnalyzedMove[]; players: Record<Color, PlayerSummary>; createdAt: string }
+export interface Progress { done: number; total: number; stage: string }
+
+function terminal(chess: Chess): Evaluation | undefined {
+  if (chess.isCheckmate()) return { fen: chess.fen(), depth: 0, terminal: 'mate', lines: [{ rank: 1, depth: 0, score: { type: 'mate', value: chess.turn() === 'w' ? -1 : 1 }, moves: [] }] };
+  if (chess.isDraw()) return { fen: chess.fen(), depth: 0, terminal: 'draw', lines: [{ rank: 1, depth: 0, score: { type: 'cp', value: 0 }, moves: [] }] };
+}
+export async function analyzeGame(game: Game, engine: Engine, depth: number, signal?: AbortSignal, onProgress?: (p: Progress) => void): Promise<Analysis> {
+  if (!Number.isInteger(depth) || depth < 8 || depth > 24) throw new Error('La profundidad debe estar entre 8 y 24.');
+  const positions: Evaluation[] = []; const moves: AnalyzedMove[] = [];
+  const total = game.positions.length + game.moves.length;
+  let done = 0;
+  const checkAbort = () => { if (signal?.aborted) throw new DOMException('Análisis cancelado', 'AbortError'); };
+  const report = (stage: string) => { onProgress?.({ done, total, stage }); };
+  report('Preparando Stockfish WASM…'); checkAbort(); await engine.init(); checkAbort();
+  const replay = new Chess(game.initialFen);
+  for (const [i, position] of game.positions.entries()) {
+    checkAbort(); report(`Evaluando posición ${i + 1} de ${game.positions.length}`);
+    positions.push(terminal(replay) ?? await engine.evaluate(position, depth, signal));
+    done++; report(`Posición ${i + 1} evaluada`);
+    if (i < game.moves.length) replay.move(uci(game.moves[i]));
+  }
+  for (const [i, move] of game.moves.entries()) {
+    checkAbort(); report(`Clasificando ${i + 1} de ${game.moves.length}: ${move.san}`);
+    const token = uci(move); const before = positions[i]; const after = positions[i + 1];
+    let played = before.lines.find(line => line.moves[0] === token);
+    // A real terminal state (including repetition) must override PV search scores.
+    if (after.terminal) played = { ...after.lines[0], moves: [token], depth: before.depth };
+    if (!played) played = (await engine.evaluate(game.positions[i], depth, signal, token)).lines[0];
+    const grade = classify({ before, afterFen: move.after, played, move: token, color: move.color,
+      previousOpponentLoss: moves[i - 1]?.loss, previousOpponentScore: positions[i - 1]?.lines[0].score });
+    moves.push({ ...grade, ply: i + 1, san: move.san, uci: token, color: move.color, playedLine: played,
+      explanation: explainMove(move.before, token, before.lines[0], { grade, played }) });
+    done++; report(`Jugada ${i + 1} clasificada`);
+  }
+  const wins = positions.map(p => winPercent(p.lines[0].score));
+  const summary = (color: Color): PlayerSummary => {
+    const own = moves.filter(m => m.color === color);
+    return { accuracy: gameAccuracy(own, wins), counts: Object.fromEntries(CATEGORIES.map(c => [c, own.filter(m => m.category === c).length])) as Record<Category, number> };
+  };
+  checkAbort();
+  return { game, depth, positions, moves, players: { w: summary('w'), b: summary('b') }, createdAt: new Date().toISOString() };
+}

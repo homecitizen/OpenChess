@@ -1,0 +1,37 @@
+{
+  "name": "openchess-review",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "predev": "node scripts/copy-engine.mjs",
+    "build": "node scripts/copy-engine.mjs && tsc --noEmit && vite build && node scripts/package-extension.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "lint": "eslint . && tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "verify:examples": "tsx scripts/verify-examples.ts",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "chessground": "^9.2.1",
+    "idb": "^8.0.3",
+    "stockfish": "19.0.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^24.10.1",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.48.1",
+    "vite": "^7.2.4",
+    "vitest": "^4.0.15"
+  }
+}
