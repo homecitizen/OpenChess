@@ -14,7 +14,8 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "verify:examples": "tsx scripts/verify-examples.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "update:openings": "node scripts/update-openings.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

@@ -1,6 +1,6 @@
 /** All tunable grading thresholds live here. Units: percentage points of win probability. */
 export const CONFIG = {
-  version: 1,
+  version: 2,
   loss: { excellent: 1, good: 3, inaccuracy: 7, mistake: 15 },
   nearBest: 1,
   great: { gap: 12, winning: 75, losing: 25 },

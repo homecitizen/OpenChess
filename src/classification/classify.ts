@@ -19,8 +19,9 @@ export function classify(input: ClassificationInput): Grade {
   const accuracy = moveAccuracy(loss);
   const result = (category: Category, reason: string, sacrifice = 0, opening?: Opening): Grade => ({ category, loss, accuracy, sacrifice, opening, reason });
   const opening = openingFor(input.afterFen);
-  // Book never conceals a proven engine mistake (small local book, not exhaustive).
-  if (opening && loss <= CONFIG.loss.good) return result('book', `${opening.eco} · ${opening.name}`, 0, opening);
+  // Named traps/mating sequences in an ECO dataset must not conceal a tactical mate.
+  if (opening && loss <= CONFIG.loss.good && best.score.type === 'cp' && played.score.type === 'cp')
+    return result('book', `${opening.eco} · ${opening.name}`, 0, opening);
   const missedMate = favorableMate(best.score, color) && !favorableMate(played.score, color);
   const opponentError = (input.previousOpponentLoss ?? 0) >= CONFIG.miss.opponentErrorLoss;
   const tacticalGain = best.score.type === 'cp' && input.previousOpponentScore?.type === 'cp'
