@@ -7,7 +7,7 @@ describe('background MV3 Chrome y Firefox', () => {
     it(`valida origen y abre importación ${browser}`, async () => {
       let listener: (message: unknown, sender: unknown, respond: (value: unknown) => void) => boolean;
       const create = vi.fn().mockResolvedValue({}); const options = vi.fn().mockResolvedValue(undefined);
-      const api = { runtime: { onMessage: { addListener: (fn: typeof listener) => { listener = fn; } }, onInstalled: { addListener: vi.fn() }, openOptionsPage: options },
+      const api = { runtime: { getURL: (path: string) => `chrome-extension://test/${path}`, onMessage: { addListener: (fn: typeof listener) => { listener = fn; } }, onInstalled: { addListener: vi.fn() }, openOptionsPage: options },
         storage: { local: { get: vi.fn().mockResolvedValue({ appUrl: 'https://example.com/chess/' }) } }, tabs: { create }, action: { onClicked: { addListener: vi.fn() } } };
       vm.runInNewContext(source, { [browser]: api, URL, URLSearchParams });
       const send = (payload: unknown, sender = { tab: { url: 'https://www.chess.com/game/live/123' } }) => new Promise(resolve => listener({ type: 'OPEN_ANALYSIS', payload }, sender, resolve));
@@ -16,8 +16,8 @@ describe('background MV3 Chrome y Firefox', () => {
       expect(await send({ url: 'https://evil.test/game/live/123' })).toEqual({ error: 'Enlace no válido' });
       expect(await send({ url: 'https://www.chess.com/game/live/123' }, { tab: { url: 'https://evil.test/' } })).toEqual({ error: 'Origen no admitido' });
       api.storage.local.get.mockResolvedValue({ appUrl: '' });
-      expect(await send({ url: 'https://www.chess.com/game/live/123' })).toEqual({ error: 'Configura la URL de tu app y vuelve a pulsar' });
-      expect(options).toHaveBeenCalled();
+      expect(await send({ pgn: '1. e4 e5 *' })).toEqual({ ok: true });
+      expect(create).toHaveBeenLastCalledWith({ url: 'chrome-extension://test/app/index.html#pgn=1.+e4+e5+*' });
     });
   }
 });

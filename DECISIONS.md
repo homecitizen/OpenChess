@@ -1,5 +1,18 @@
 # Decisiones
 
+## Extensión con análisis integrado · 2026-12-06
+
+- El usuario solicita terminar una partida y analizarla con un clic. La versión 1.1 incluye una copia de la app, Stockfish WASM y ECO dentro de cada extensión. Por defecto abre su propio app/index.html y no requiere servidor, publicación ni configurar una URL. La URL alternativa anterior sigue siendo compatible y se puede borrar desde opciones.
+- El botón requiere señales visibles de final y se retira al detectar otra partida activa. Se observan cambios en el mismo /play/online, además de enlaces de archivo y navegación SPA. La instalación en el navegador sigue siendo un paso inicial necesario.
+- Para evitar el retraso de publicación y los bloqueos Cloudflare de la API, se leen primero las jugadas ya renderizadas. Chess.js valida SAN y figurines, numeración desde 1 y continuidad. Se comprueba el tablero final si está disponible. Sin tablero se exige una posición terminal. Las secuencias incompletas no se envían como partidas completas. Si no puede validarse la lista se conserva la alternativa por enlace y usuario. Si también falla, se requiere PGN.
+- Los nombres solo se asignan con colores explícitos. El orden de los jugadores en la página puede estar invertido por la orientación del tablero, por lo que se usan Blancas/Negras como alternativa.
+- El content script incluye chess.js para reglas, y Stockfish se ejecuta en la nueva pestaña de análisis. CSP permite wasm-unsafe-eval para el motor local. Se conserva solo el permiso storage y los content scripts de chess.com.
+- Los ZIP incorporan archivos anidados y las licencias. Ocultamos enlaces de instalación y bookmarklet dentro de la app de extensión, donde ya no son necesarios.
+- Build, lint, 25 tests unitarios/integración y 22 E2E pasan con el nuevo paquete. Web-ext informa cero errores y 11 advertencias del analizador estático al incluir la app completa: diez asignaciones innerHTML en plantillas y una limitación del analizador en el cargador minificado original de Stockfish. Los campos externos de las plantillas se escapan con escapeHtml o se escriben con textContent/value. Son advertencias que habrá que justificar en una revisión de tienda, no una publicación o firma ya realizada.
+- Verificación ampliada en perfiles aislados Chrome/Firefox. El fixture pasa de activa a terminada sin cambiar de URL, muestra un solo botón, reconoce un caballo como icono, abre la app incluida y completa análisis a profundidad 16 con toda la API bloqueada. El botón desaparece al comenzar otra partida. La verificación utiliza fixtures del DOM y no una partida en una cuenta real de Chess.com. El DOM de terceros puede cambiar.
+
+Las decisiones históricas de URL obligatoria y extensión como lanzador quedan sustituidas por este apartado.
+
 - 2026-12-06: repositorio inicialmente vacío. Vite + TypeScript sin framework y Chessground para mantener un build estático pequeño. Interfaz propia en español, sin recursos visuales de chess.com.
 - Stockfish npm, WASM lite de un solo hilo, MultiPV 3 y profundidad 16 por defecto. No requiere SharedArrayBuffer ni cabeceras COOP/COEP, compatibles con GitHub Pages. Se fijará la versión en package-lock.json y se copiarán binarios y licencia al build.
 - Las evaluaciones almacenadas son siempre desde blancas; UCI habla desde quien mueve. Las tablas reglamentarias prevalecen sobre la evaluación del motor. Se conserva el historial UCI para repeticiones.
