@@ -1,32 +1,32 @@
 {
   "engine": "stockfish-19.0.1-lite-single",
-  "depth": 12,
+  "depth": 16,
   "players": {
     "w": {
-      "accuracy": 97.14816851597737,
+      "accuracy": 98.40001481840233,
       "counts": {
         "brilliant": 2,
         "great": 4,
-        "best": 7,
-        "excellent": 0,
-        "good": 1,
-        "book": 2,
-        "inaccuracy": 0,
-        "mistake": 1,
+        "best": 5,
+        "excellent": 1,
+        "good": 0,
+        "book": 4,
+        "inaccuracy": 1,
+        "mistake": 0,
         "miss": 0,
         "blunder": 0
       }
     },
     "b": {
-      "accuracy": 85.05436148300291,
+      "accuracy": 79.89111962019865,
       "counts": {
         "brilliant": 0,
-        "great": 1,
+        "great": 0,
         "best": 4,
-        "excellent": 0,
-        "good": 3,
+        "excellent": 4,
+        "good": 1,
         "book": 2,
-        "inaccuracy": 3,
+        "inaccuracy": 2,
         "mistake": 3,
         "miss": 0,
         "blunder": 0
@@ -42,21 +42,21 @@
       "best": "e2e4",
       "score": {
         "type": "cp",
-        "value": 31
+        "value": 27
       },
-      "reason": "B00 · Apertura de peón de rey"
+      "reason": "B00 · King's Pawn Game"
     },
     {
       "ply": 2,
       "san": "e5",
       "category": "book",
-      "loss": 0.918,
-      "best": "e7e6",
+      "loss": 0,
+      "best": "e7e5",
       "score": {
         "type": "cp",
-        "value": 35
+        "value": 26
       },
-      "reason": "C20 · Juego abierto"
+      "reason": "C20 · King's Pawn Game"
     },
     {
       "ply": 3,
@@ -66,69 +66,69 @@
       "best": "g1f3",
       "score": {
         "type": "cp",
-        "value": 38
+        "value": 32
       },
-      "reason": "C40 · Caballo de rey"
+      "reason": "C40 · King's Knight Opening"
     },
     {
       "ply": 4,
       "san": "d6",
       "category": "book",
-      "loss": 2.47,
+      "loss": 1.83,
       "best": "b8c6",
       "score": {
         "type": "cp",
-        "value": 55
+        "value": 51
       },
-      "reason": "C41 · Defensa Philidor"
+      "reason": "C41 · Philidor Defense"
     },
     {
       "ply": 5,
       "san": "d4",
-      "category": "best",
+      "category": "book",
       "loss": 0,
       "best": "d2d4",
       "score": {
         "type": "cp",
-        "value": 49
+        "value": 52
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "C41 · Philidor Defense"
     },
     {
       "ply": 6,
       "san": "Bg4",
       "category": "inaccuracy",
-      "loss": 3.799,
-      "best": "b8d7",
+      "loss": 5.96,
+      "best": "e5d4",
       "score": {
         "type": "cp",
-        "value": 92
+        "value": 106
       },
       "reason": "Había una continuación más precisa."
     },
     {
       "ply": 7,
       "san": "dxe5",
-      "category": "best",
+      "category": "book",
       "loss": 0,
       "best": "d4e5",
       "score": {
         "type": "cp",
         "value": 116
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "C41 · Philidor Defense"
     },
     {
       "ply": 8,
       "san": "Bxf3",
-      "category": "inaccuracy",
-      "loss": 4.79,
-      "best": "b8d7",
+      "category": "excellent",
+      "loss": 0.706,
+      "best": "b8c6",
       "score": {
         "type": "cp",
-        "value": 155
+        "value": 115
       },
-      "reason": "Había una continuación más precisa."
+      "reason": "Prácticamente tan fuerte como la mejor jugada."
     },
     {
       "ply": 9,
@@ -138,7 +138,7 @@
       "best": "d1f3",
       "score": {
         "type": "cp",
-        "value": 170
+        "value": 142
       },
       "reason": "Primera elección de Stockfish a esta profundidad."
     },
@@ -150,31 +150,31 @@
       "best": "d6e5",
       "score": {
         "type": "cp",
-        "value": 161
+        "value": 148
       },
       "reason": "Primera elección de Stockfish a esta profundidad."
     },
     {
       "ply": 11,
       "san": "Bc4",
-      "category": "good",
-      "loss": 1.839,
+      "category": "excellent",
+      "loss": 0,
       "best": "f3b3",
       "score": {
         "type": "cp",
-        "value": 159
+        "value": 133
       },
-      "reason": "Mantiene la mayor parte de las posibilidades de la posición."
+      "reason": "Prácticamente tan fuerte como la mejor jugada."
     },
     {
       "ply": 12,
       "san": "Nf6",
       "category": "mistake",
-      "loss": 9.058,
+      "loss": 11.741,
       "best": "d8f6",
       "score": {
         "type": "cp",
-        "value": 236
+        "value": 272
       },
       "reason": "La jugada cede una ventaja importante al rival."
     },
@@ -186,33 +186,33 @@
       "best": "f3b3",
       "score": {
         "type": "cp",
-        "value": 223
+        "value": 252
       },
       "reason": "Primera elección de Stockfish a esta profundidad."
     },
     {
       "ply": 14,
       "san": "Qe7",
-      "category": "inaccuracy",
-      "loss": 6.582,
+      "category": "excellent",
+      "loss": 0.489,
       "best": "f8c5",
       "score": {
         "type": "cp",
-        "value": 324
+        "value": 295
       },
-      "reason": "Había una continuación más precisa."
+      "reason": "Prácticamente tan fuerte como la mejor jugada."
     },
     {
       "ply": 15,
       "san": "Nc3",
-      "category": "mistake",
-      "loss": 8.277,
+      "category": "inaccuracy",
+      "loss": 5.809,
       "best": "b3b7",
       "score": {
         "type": "cp",
-        "value": 192
+        "value": 215
       },
-      "reason": "La jugada cede una ventaja importante al rival."
+      "reason": "Había una continuación más precisa."
     },
     {
       "ply": 16,
@@ -222,7 +222,7 @@
       "best": "c7c6",
       "score": {
         "type": "cp",
-        "value": 224
+        "value": 260
       },
       "reason": "Primera elección de Stockfish a esta profundidad."
     },
@@ -234,7 +234,7 @@
       "best": "c1g5",
       "score": {
         "type": "cp",
-        "value": 217
+        "value": 231
       },
       "reason": "Primera elección de Stockfish a esta profundidad."
     },
@@ -242,11 +242,11 @@
       "ply": 18,
       "san": "b5",
       "category": "mistake",
-      "loss": 10.716,
-      "best": "e7c7",
+      "loss": 12.469,
+      "best": "b8a6",
       "score": {
         "type": "cp",
-        "value": 405
+        "value": 447
       },
       "reason": "La jugada cede una ventaja importante al rival."
     },
@@ -258,7 +258,7 @@
       "best": "c3b5",
       "score": {
         "type": "cp",
-        "value": 384
+        "value": 427
       },
       "reason": "Única continuación claramente superior que conserva o cambia el resultado."
     },
@@ -266,11 +266,11 @@
       "ply": 20,
       "san": "cxb5",
       "category": "mistake",
-      "loss": 10.956,
-      "best": "b8a6",
+      "loss": 9.248,
+      "best": "e7b4",
       "score": {
         "type": "cp",
-        "value": 583
+        "value": 652
       },
       "reason": "La jugada cede una ventaja importante al rival."
     },
@@ -282,21 +282,21 @@
       "best": "c4b5",
       "score": {
         "type": "cp",
-        "value": 463
+        "value": 626
       },
       "reason": "Única continuación claramente superior que conserva o cambia el resultado."
     },
     {
       "ply": 22,
       "san": "Nbd7",
-      "category": "good",
-      "loss": 1.986,
-      "best": "e8d8",
+      "category": "excellent",
+      "loss": 0.851,
+      "best": "e7d7",
       "score": {
         "type": "cp",
-        "value": 668
+        "value": 706
       },
-      "reason": "Mantiene la mayor parte de las posibilidades de la posición."
+      "reason": "Prácticamente tan fuerte como la mejor jugada."
     },
     {
       "ply": 23,
@@ -306,21 +306,21 @@
       "best": "e1c1",
       "score": {
         "type": "cp",
-        "value": 547
+        "value": 684
       },
       "reason": "Primera elección de Stockfish a esta profundidad."
     },
     {
       "ply": 24,
       "san": "Rd8",
-      "category": "good",
-      "loss": 1.365,
+      "category": "excellent",
+      "loss": 0.791,
       "best": "e7c5",
       "score": {
         "type": "cp",
-        "value": 657
+        "value": 748
       },
-      "reason": "Mantiene la mayor parte de las posibilidades de la posición."
+      "reason": "Prácticamente tan fuerte como la mejor jugada."
     },
     {
       "ply": 25,
@@ -330,7 +330,7 @@
       "best": "d1d7",
       "score": {
         "type": "cp",
-        "value": 638
+        "value": 688
       },
       "reason": "Sacrificio real aceptado en la línea del motor, con compensación suficiente."
     },
@@ -342,7 +342,7 @@
       "best": "d8d7",
       "score": {
         "type": "cp",
-        "value": 669
+        "value": 714
       },
       "reason": "Primera elección de Stockfish a esta profundidad."
     },
@@ -354,21 +354,21 @@
       "best": "h1d1",
       "score": {
         "type": "cp",
-        "value": 626
+        "value": 776
       },
       "reason": "Única continuación claramente superior que conserva o cambia el resultado."
     },
     {
       "ply": 28,
       "san": "Qe6",
-      "category": "good",
-      "loss": 1.455,
-      "best": "e7b4",
+      "category": "inaccuracy",
+      "loss": 3.676,
+      "best": "e7d6",
       "score": {
         "type": "cp",
-        "value": 757
+        "value": 1144
       },
-      "reason": "Mantiene la mayor parte de las posibilidades de la posición."
+      "reason": "Había una continuación más precisa."
     },
     {
       "ply": 29,
@@ -378,21 +378,21 @@
       "best": "b5d7",
       "score": {
         "type": "cp",
-        "value": 1059
+        "value": 1169
       },
       "reason": "Primera elección de Stockfish a esta profundidad."
     },
     {
       "ply": 30,
       "san": "Nxd7",
-      "category": "great",
-      "loss": 0,
-      "best": "f6d7",
+      "category": "good",
+      "loss": 1.357,
+      "best": "e6d7",
       "score": {
-        "type": "cp",
-        "value": 269
+        "type": "mate",
+        "value": 2
       },
-      "reason": "Única continuación claramente superior que conserva o cambia el resultado."
+      "reason": "Mantiene la mayor parte de las posibilidades de la posición."
     },
     {
       "ply": 31,

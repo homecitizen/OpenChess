@@ -1,16 +1,16 @@
 {
   "engine": "stockfish-19.0.1-lite-single",
-  "depth": 12,
+  "depth": 16,
   "players": {
     "w": {
-      "accuracy": 87.46589080010489,
+      "accuracy": 89.29300294212942,
       "counts": {
         "brilliant": 0,
         "great": 1,
-        "best": 1,
+        "best": 0,
         "excellent": 0,
         "good": 0,
-        "book": 1,
+        "book": 2,
         "inaccuracy": 1,
         "mistake": 0,
         "miss": 0,
@@ -18,14 +18,14 @@
       }
     },
     "b": {
-      "accuracy": 17.16619417243062,
+      "accuracy": 16.903538883239968,
       "counts": {
         "brilliant": 0,
         "great": 0,
-        "best": 1,
+        "best": 0,
         "excellent": 0,
         "good": 0,
-        "book": 1,
+        "book": 2,
         "inaccuracy": 0,
         "mistake": 0,
         "miss": 0,
@@ -42,57 +42,57 @@
       "best": "e2e4",
       "score": {
         "type": "cp",
-        "value": 31
+        "value": 27
       },
-      "reason": "B00 · Apertura de peón de rey"
+      "reason": "B00 · King's Pawn Game"
     },
     {
       "ply": 2,
       "san": "e5",
       "category": "book",
-      "loss": 0.918,
-      "best": "e7e6",
+      "loss": 0,
+      "best": "e7e5",
       "score": {
         "type": "cp",
-        "value": 35
+        "value": 26
       },
-      "reason": "C20 · Juego abierto"
+      "reason": "C20 · King's Pawn Game"
     },
     {
       "ply": 3,
       "san": "Qh5",
       "category": "inaccuracy",
-      "loss": 6.343,
+      "loss": 5.517,
       "best": "g1f3",
       "score": {
         "type": "cp",
-        "value": -31
+        "value": -28
       },
       "reason": "Había una continuación más precisa."
     },
     {
       "ply": 4,
       "san": "Nc6",
-      "category": "best",
-      "loss": 0,
-      "best": "b8c6",
+      "category": "book",
+      "loss": 0.459,
+      "best": "d7d6",
       "score": {
         "type": "cp",
-        "value": -38
+        "value": -30
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "C20 · King's Pawn Game: Wayward Queen Attack"
     },
     {
       "ply": 5,
       "san": "Bc4",
-      "category": "best",
+      "category": "book",
       "loss": 0,
       "best": "f1c4",
       "score": {
         "type": "cp",
-        "value": -27
+        "value": -33
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "C20 · King's Pawn Game: Wayward Queen Attack"
     },
     {
       "ply": 6,
