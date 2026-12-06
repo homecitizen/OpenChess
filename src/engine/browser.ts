@@ -1,9 +1,9 @@
 import { UciEngine } from './uci';
 import type { Transport } from './types';
 
-export async function createBrowserEngine(): Promise<UciEngine> {
+export async function createBrowserEngine(signal?: AbortSignal): Promise<UciEngine> {
   const base = `${import.meta.env.BASE_URL}engine/`;
-  const response = await fetch(`${base}manifest.json`);
+  const response = await fetch(`${base}manifest.json`, { signal });
   if (!response.ok) throw new Error('No se encuentra el motor. Ejecuta npm run build o npm run dev.');
   const { file } = await response.json() as { file: string };
   const worker = new Worker(`${base}${file}`);

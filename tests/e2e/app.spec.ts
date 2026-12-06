@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
@@ -16,6 +16,7 @@ test('analiza con WASM real, navega, muestra líneas y recupera IndexedDB', asyn
   await expect(page.locator('#engine-lines .engine-line')).toHaveCount(3);
   await page.locator('#move-list [data-ply="6"]').click();
   await expect(page.locator('#move-detail')).toContainText('Blunder');
+  await expect(page.locator('#board piece.anim')).toHaveCount(0);
   await page.screenshot({ path: `test-results/review-desktop-${test.info().project.name}.png`, fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -37,6 +38,49 @@ test('analiza con WASM real, navega, muestra líneas y recupera IndexedDB', asyn
   await expect(page.locator('#status')).toContainText('caché local');
   await expect(page.locator('#summary')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('el libro ECO se descarga al analizar y la caché funciona sin descargarlo', async ({ page }) => {
+  const books: string[] = [];
+  page.on('request', request => { if (/\/assets\/opening-[a-e]-[^/]+\.js(?:\?|$)/.test(request.url())) books.push(request.url()); });
+  await page.goto('/');
+  await page.locator('#example-mate').click();
+  expect(books).toEqual([]);
+  await page.locator('#depth').selectOption('8'); await page.locator('#analyze').click();
+  await expect(page.locator('#status')).toContainText('Análisis completo');
+  expect(new Set(books).size).toBe(5);
+  await page.reload(); books.length = 0;
+  await page.route('**/assets/opening-*.js', route => route.abort());
+  await page.locator('#example-mate').click();
+  await page.locator('#depth').selectOption('8'); await page.locator('#analyze').click();
+  await expect(page.locator('#status')).toContainText('caché local');
+  expect(books).toEqual([]);
+});
+
+test('cancelar durante una descarga ECO lenta libera la interfaz inmediatamente', async ({ page }) => {
+  const requests: Route[] = [];
+  await page.route('**/assets/opening-*.js', route => { requests.push(route); });
+  await page.goto('/');
+  await page.locator('#example-mate').click(); await page.locator('#analyze').click();
+  await expect.poll(() => requests.length).toBe(5);
+  await page.locator('#cancel').click();
+  await expect(page.locator('#progress-panel')).toBeHidden();
+  await expect(page.locator('#status')).toContainText('cancelado');
+  await expect(page.locator('#analyze')).toBeEnabled();
+  await Promise.all(requests.map(request => request.abort()));
+  await expect(page.locator('#error')).toBeHidden();
+});
+
+test('un fallo de descarga ECO muestra un error claro y permite volver a importar', async ({ page }) => {
+  await page.route('**/assets/opening-*.js', route => route.abort());
+  await page.goto('/');
+  await page.locator('#example-mate').click(); await page.locator('#analyze').click();
+  await expect(page.locator('#error')).toContainText('Revisa la conexión y recarga la página');
+  await expect(page.locator('#progress-panel')).toBeHidden();
+  await expect(page.locator('#analyze')).toBeEnabled();
+  await expect(page.locator('#summary')).toBeHidden();
+  await page.locator('#example-opera').click();
+  await expect(page.locator('#error')).toBeHidden();
 });
 
 test('errores PGN, cancelación y layout móvil', async ({ page }) => {

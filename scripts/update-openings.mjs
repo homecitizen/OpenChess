@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
 import { writeFile } from 'node:fs/promises';
+import { prepareOpenings } from './prepare-openings.mjs';
 
 // Reproduce with OPENINGS_REVISION=<sha>. The checked-in JSON needs no network at build/runtime.
 let revision = process.env.OPENINGS_REVISION;
@@ -41,4 +42,5 @@ if (!license.ok) throw new Error('Opening license unavailable');
 await writeFile('src/data/ECO-LICENSE.txt', await license.text());
 await writeFile('src/data/eco.json', JSON.stringify([...positions].map(([fen, opening]) => ({ fen, ...opening }))) + '\n');
 await writeFile('src/data/eco-source.json', JSON.stringify({ repository: 'https://github.com/lichess-org/chess-openings', revision, license: 'CC0-1.0', entries: entries.length, positions: positions.size }, null, 2) + '\n');
+await prepareOpenings();
 console.log(`ECO: ${entries.length} openings, ${positions.size} positions, revision ${revision}`);
