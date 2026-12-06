@@ -1,5 +1,7 @@
 import { readdir, mkdir, copyFile, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { prepareOpenings } from './prepare-openings.mjs';
+await prepareOpenings();
 const root = 'node_modules/stockfish';
 const files = await readdir(join(root, 'bin'));
 const js = files.find(f => /lite-single\.js$/.test(f));

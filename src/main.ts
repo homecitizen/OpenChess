@@ -1,7 +1,8 @@
 import { Chess, type PieceSymbol } from 'chess.js';
 import { parseGame, sanLine, type Game } from './chess/game';
-import { analyzeGame, type Analysis } from './analysis/analyze';
+import type { Analysis } from './analysis/analyze';
 import { cacheKey, readCache, writeCache, clearCache } from './analysis/cache';
+import { loadAnalyzer } from './analysis/load';
 import { createBrowserEngine } from './engine/browser';
 import type { Engine, Score } from './engine/types';
 import { CATEGORY, CATEGORIES, type Category } from './classification/config';
@@ -194,7 +195,10 @@ async function analyze() {
     try { key = await cacheKey(current.pgn, depth); cached = await readCache(key); } catch { cacheAvailable = false; }
     if (controller.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
     if (cached) { analysis = cached; selected = 0; render(); status('Análisis recuperado de la caché local.'); return; }
-    engine = await createBrowserEngine();
+    $('#progress-text').textContent = 'Cargando el núcleo de análisis y la base de aperturas…';
+    const { analyzeGame } = await loadAnalyzer(controller.signal);
+    if (controller.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+    engine = await createBrowserEngine(controller.signal);
     if (controller.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
     const result = await analyzeGame(current, engine, depth, controller.signal, progress => {
       $<HTMLProgressElement>('#progress').value = progress.done / progress.total * 100;
