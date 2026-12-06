@@ -37,7 +37,7 @@ $('#app').innerHTML = `
         <div id="input-link" class="input-view" role="tabpanel" aria-labelledby="tab-link" hidden><label for="game-url">Enlace de la partida</label><input id="game-url" type="url" placeholder="https://www.chess.com/game/live/…"/><label for="link-user">Usuario de uno de los jugadores</label><input id="link-user" autocomplete="off" placeholder="Necesario para la API pública"/><label for="link-month">Mes (opcional, acelera la búsqueda)</label><input id="link-month" type="month"/><p class="field-note">La API pública busca por jugador y mes. Sin mes, recorreremos sus archivos del más reciente al más antiguo.</p><button id="load-link" class="secondary full">Cargar partida <span>↗</span></button></div>
         <div id="input-user" class="input-view" role="tabpanel" aria-labelledby="tab-user" hidden><div class="field-grid"><div><label for="username">Usuario de chess.com</label><input id="username" autocomplete="off" placeholder="Tu nombre de usuario"/></div><div><label for="month">Mes</label><input id="month" type="month"/></div></div><button id="load-user" class="secondary full">Buscar partidas <span>⌕</span></button><div id="games" class="game-picker"></div></div>
         <div class="depth-row"><div><label for="depth">Profundidad del análisis</label><span>Más profundidad, más detalle</span></div><select id="depth" aria-label="Profundidad del análisis"><option value="8">8 · rápido</option><option value="12">12 · equilibrado</option><option value="16" selected>16 · recomendado</option><option value="20">20 · profundo</option><option value="24">24 · exhaustivo</option></select></div>
-        <button id="analyze" class="primary full"><span>Analizar partida</span><span>↗</span></button><p class="privacy-note">⌑ El motor trabaja en tu dispositivo</p>
+        <button id="analyze" class="primary full" aria-label="Analizar partida"><span>Analizar partida</span><span aria-hidden="true">↗</span></button><p class="privacy-note">⌑ El motor trabaja en tu dispositivo</p>
       </section>
       <div id="status" class="status" role="status" aria-live="polite" hidden></div><div id="error" class="error" role="alert" hidden></div>
       <section id="progress-panel" class="panel" hidden><div class="section-label"><h2>Buscando las mejores jugadas</h2><button id="cancel" class="quiet">Cancelar ×</button></div><progress id="progress" max="100" value="0"></progress><p id="progress-text">Preparando motor…</p><p class="field-note">La profundidad es por posición. Puedes cancelar en cualquier momento.</p></section>
@@ -98,6 +98,7 @@ function scoreText(score?: Score, terminal?: string): string {
 }
 function refreshBoard() {
   variation = undefined; $('#variation').hidden = true;
+  $('#chart-info').textContent = 'Ventaja de blancas ↑';
   const position = game?.positions[selected]; const evaluation = analysis?.positions[selected];
   board.set(position?.fen ?? new Chess().fen(), selected ? game!.positions[selected].moves.at(-1) : undefined, evaluation?.bestMove, arrow);
   const score = evaluation?.lines[0].score;
@@ -158,7 +159,7 @@ function render() {
 }
 function navigate(ply: number) {
   selected = Math.max(0, Math.min(game?.moves.length ?? 0, ply)); refreshBoard(); renderMoves(); renderDetail(); $('#chart').innerHTML = renderChart(analysis, selected);
-  $('#move-list .selected')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  document.querySelector('#move-list .selected')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 }
 $('#first').onclick = () => navigate(0); $('#prev').onclick = () => navigate(selected - 1); $('#next').onclick = () => navigate(selected + 1); $('#last').onclick = () => navigate(game?.moves.length ?? 0);
 $('#flip').onclick = () => { flipped = !flipped; board.flip(); playerStrip(); };
@@ -249,3 +250,4 @@ async function initialImport() {
   finally { if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
 }
 render(); void initialImport();
+window.addEventListener('hashchange', () => { if (!active && location.hash) void initialImport(); });

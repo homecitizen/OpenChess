@@ -4,6 +4,7 @@ import { parseGame } from '../../src/chess/game';
 import { analyzeGame } from '../../src/analysis/analyze';
 import { Chess } from 'chess.js';
 import type { UciEngine } from '../../src/engine/uci';
+import { readFileSync } from 'node:fs';
 
 describe('Stockfish WASM real en Node', () => {
   let engine: UciEngine;
@@ -38,6 +39,21 @@ describe('Stockfish WASM real en Node', () => {
     const result = await analyzeGame(game, engine, 8);
     expect(result.positions.at(-1)?.terminal).toBe('draw');
     expect(result.positions.at(-1)?.lines[0].score).toEqual({ type: 'cp', value: 0 });
+  });
+  it('detecta un mate fallado tras el error del rival', async () => {
+    const result = await analyzeGame(parseGame('1. f3 e5 2. g4 a6 *'), engine, 10);
+    expect(result.moves[2].category).toBe('blunder');
+    expect(result.moves[3].category).toBe('miss');
+    expect(result.positions[3].bestMove).toBe('d8h4');
+  });
+  it('confirma con el motor el sacrificio de torre de Morphy', async () => {
+    const full = parseGame(readFileSync('examples/opera.pgn', 'utf8'));
+    const fen = full.positions[24].fen;
+    const game = parseGame(`[SetUp "1"]\n[FEN "${fen}"]\n\n13. Rxd7 Rxd7 14. Rd1 *`);
+    const result = await analyzeGame(game, engine, 12);
+    expect(result.positions[0].bestMove).toBe('d1d7');
+    expect(result.moves[0].category).toBe('brilliant');
+    expect(result.moves[0].sacrifice).toBeGreaterThanOrEqual(2);
   });
   it('cancelación mata el worker/proceso sin devolver resultado parcial', async () => {
     const separate = createNodeEngine();

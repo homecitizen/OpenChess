@@ -6,6 +6,8 @@ await cp('LICENSE', 'dist/LICENSE');
 await cp('THIRD_PARTY_NOTICES.md', 'dist/THIRD_PARTY_NOTICES.md');
 await cp('node_modules/chess.js/LICENSE', 'dist/CHESS_JS_LICENSE');
 await cp('node_modules/idb/LICENSE', 'dist/IDB_LICENSE');
+await cp('src/data/ECO-LICENSE.txt', 'dist/ECO-LICENSE.txt');
+await cp('src/data/eco-source.json', 'dist/eco-source.json');
 
 // Small, dependency-free ZIP writer: deflate, UTF-8 filenames and CRC32.
 function crc32(data) {
