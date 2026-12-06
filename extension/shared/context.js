@@ -6,6 +6,8 @@ globalThis.OpenChessContext = {
       if (!['chess.com', 'www.chess.com'].includes(url.hostname) || url.protocol !== 'https:') return;
       const match = /^\/(?:analysis\/)?game\/(live|daily)\/(\d+)(?:\/review)?\/?$/.exec(url.pathname) ?? /^\/(live|daily)\/game\/(\d+)\/?$/.exec(url.pathname);
       if (match) return { url: `https://www.chess.com/game/${match[1]}/${match[2]}`, kind: match[1], id: match[2] };
+      const current = /^\/(?:analysis\/)?game\/(\d+)(?:\/review)?\/?$/.exec(url.pathname);
+      if (current) return { url: `https://www.chess.com/game/live/${current[1]}`, kind: 'live', id: current[1] };
     } catch { /* not a game page */ }
   },
   extract(doc, href) {
@@ -25,6 +27,51 @@ globalThis.OpenChessContext = {
     const pgn = this.renderedPgn(doc);
     if (!game && !pgn) return;
     return { url: game?.url, user: users[0], month, pgn };
+  },
+  exportedPgn(doc, href) {
+    if (!this.Chess) return;
+    const target = this.gameLink(href);
+    for (const field of doc.querySelectorAll('textarea')) {
+      if (!field.getClientRects().length || getComputedStyle(field).visibility === 'hidden') continue;
+      const value = field.value?.trim();
+      if (!value || value.length > 100000 || !/^\[Event\s+"/.test(value)) continue;
+      try {
+        const game = new this.Chess(); game.loadPgn(value);
+        const headers = game.getHeaders(); const linked = headers.Link && this.gameLink(headers.Link);
+        if (!game.history().length || (headers.Result === '*' && !game.isGameOver())) continue;
+        if (target && headers.Link && (!linked || linked.id !== target.id || linked.kind !== target.kind)) continue;
+        return game.pgn();
+      } catch { /* An unrelated or incomplete text area must never become the game. */ }
+    }
+  },
+  async exportContext(doc, href) {
+    if (!this.finished(doc, href)) return;
+    const payload = this.extract(doc, href);
+    const exported = this.exportedPgn(doc, href);
+    if (exported) return { ...payload, pgn: exported };
+    if (payload?.pgn) return payload;
+    const label = node => [node.getAttribute('aria-label'), node.getAttribute('title'), node.getAttribute('data-tooltip'), node.textContent].filter(Boolean).map(value => value.trim());
+    const visible = node => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden';
+    const controls = () => [...doc.querySelectorAll('button, [role="button"]')];
+    const share = controls().find(node => visible(node) && label(node).some(value => /^(?:compartir|share)$/i.test(value)));
+    if (!share) return payload;
+    // Use the site's own visible export UI. No private endpoint, clipboard or download.
+    share.click();
+    let pgnTab; let pgn;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      if (location.href !== href || !this.finished(doc, href)) return;
+      const tab = doc.querySelector('#tab-pgn');
+      if (!pgnTab && tab && visible(tab)) { pgnTab = tab; tab.click(); }
+      pgn = this.exportedPgn(doc, href);
+      if (pgn) break;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    // Close only the share modal opened by this click, never another page control.
+    for (let root = pgnTab?.parentElement; root && root !== doc.body; root = root.parentElement) {
+      const close = [...root.querySelectorAll('button, [role="button"]')].find(node => visible(node) && label(node).some(value => /^(?:cerrar|close)$/i.test(value)));
+      if (close) { close.click(); break; }
+    }
+    return pgn ? { ...payload, pgn } : payload;
   },
   finished(doc, href) {
     const page = new URL(href);

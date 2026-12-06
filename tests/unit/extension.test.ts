@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { Chess } from 'chess.js';
 const source = readFileSync('extension/shared/background.js', 'utf8');
 
 it('reconoce el enlace de revisión nativa y conserva un ID canónico estricto', () => {
@@ -8,8 +9,23 @@ it('reconoce el enlace de revisión nativa y conserva un ID canónico estricto',
   vm.runInContext(readFileSync('extension/shared/context.js', 'utf8'), context);
   const link = (url: string) => vm.runInContext(`OpenChessContext.gameLink(${JSON.stringify(url)})`, context);
   expect(link('https://www.chess.com/analysis/game/live/123/review?move=66')).toEqual({ url: 'https://www.chess.com/game/live/123', kind: 'live', id: '123' });
+  expect(link('https://www.chess.com/game/123')).toEqual({ url: 'https://www.chess.com/game/live/123', kind: 'live', id: '123' });
   expect(link('https://evil.test/analysis/game/live/123/review')).toBeUndefined();
   expect(link('https://www.chess.com/analysis/game/live/123/review/extra')).toBeUndefined();
+});
+
+it('valida el PGN oficial de una partida terminada y rechaza otro ID, texto inválido o campos ocultos', () => {
+  const context = vm.createContext({ URL, getComputedStyle: () => ({ visibility: 'visible' }) });
+  vm.runInContext(readFileSync('extension/shared/context.js', 'utf8'), context);
+  context.OpenChessContext.Chess = Chess;
+  const pgn = '[Event "Live Chess"]\n[Result "1-0"]\n[Link "https://www.chess.com/game/123"]\n\n1. e4 e5 2. Nf3 Nc6 1-0';
+  context.doc = { querySelectorAll: () => [{ value: pgn, getClientRects: () => [1] }] };
+  expect(vm.runInContext('OpenChessContext.exportedPgn(doc,"https://www.chess.com/game/123")', context)).toContain('Nf3 Nc6');
+  expect(vm.runInContext('OpenChessContext.exportedPgn(doc,"https://www.chess.com/game/124")', context)).toBeUndefined();
+  context.doc = { querySelectorAll: () => [{ value: pgn, getClientRects: () => [] }] };
+  expect(vm.runInContext('OpenChessContext.exportedPgn(doc,"https://www.chess.com/game/123")', context)).toBeUndefined();
+  context.doc = { querySelectorAll: () => [{ value: '[Event "Live Chess"]\n\n1. Ke9 *', getClientRects: () => [1] }] };
+  expect(vm.runInContext('OpenChessContext.exportedPgn(doc,"https://www.chess.com/game/123")', context)).toBeUndefined();
 });
 describe('background MV3 Chrome y Firefox', () => {
   for (const browser of ['chrome', 'browser']) {
