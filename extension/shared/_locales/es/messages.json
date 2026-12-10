@@ -1,0 +1,80 @@
+{
+  "extName": {
+    "message": "OpenChess · Analizar gratis"
+  },
+  "extDescription": {
+    "message": "Abre partidas de chess.com en tu app OpenChess. Independiente, gratuita y sin motor en chess.com."
+  },
+  "extDescriptionSafari": {
+    "message": "Analiza partidas terminadas de chess.com con Stockfish local. Proyecto independiente."
+  },
+  "actionTitle": {
+    "message": "Configurar OpenChess"
+  },
+  "analyzeButton": {
+    "message": "♞  Analizar gratis"
+  },
+  "analyzeButtonTitle": {
+    "message": "Abrir esta partida en OpenChess (herramienta independiente)"
+  },
+  "analyzeButtonLabel": {
+    "message": "Analizar gratis con OpenChess"
+  },
+  "readingGame": {
+    "message": "Leyendo partida…"
+  },
+  "reloadPage": {
+    "message": "Recarga la página para usar OpenChess"
+  },
+  "errorOrigin": {
+    "message": "Origen no admitido"
+  },
+  "errorGame": {
+    "message": "Partida no válida"
+  },
+  "errorLink": {
+    "message": "Enlace no válido"
+  },
+  "errorNoMoves": {
+    "message": "No se pudieron leer las jugadas de esta partida"
+  },
+  "errorUrlScheme": {
+    "message": "Usa HTTPS o localhost para desarrollo."
+  },
+  "errorUrlCredentials": {
+    "message": "La URL no debe contener credenciales."
+  },
+  "errorUrlInvalid": {
+    "message": "Introduce una URL válida."
+  },
+  "optionsTitle": {
+    "message": "OpenChess · Configuración"
+  },
+  "optionsHeading": {
+    "message": "Tu análisis, a un clic"
+  },
+  "optionsIntro": {
+    "message": "OpenChess está incluido en la extensión. Al terminar una partida aparece «Analizar gratis». Púlsalo para abrir su análisis automáticamente."
+  },
+  "optionsUrlLabel": {
+    "message": "URL alternativa (opcional)"
+  },
+  "optionsUrlPlaceholder": {
+    "message": "Vacío para usar la app incluida"
+  },
+  "optionsSave": {
+    "message": "Guardar URL"
+  },
+  "optionsNote": {
+    "message": "Deja el campo vacío para analizar sin servidor ni alojamiento. No se accede a tus credenciales ni se ejecuta un motor en chess.com. Analiza partidas terminadas."
+  },
+  "optionsDisclaimer": {
+    "message": "Herramienta independiente, no afiliada ni respaldada por chess.com."
+  },
+  "savedIncluded": {
+    "message": "Guardado. Se abrirá OpenChess incluido en la extensión. Ya puedes analizar con un clic."
+  },
+  "savedCustom": {
+    "message": "Guardado. Abre una partida terminada de chess.com y pulsa «Analizar gratis»."
+  }
+}

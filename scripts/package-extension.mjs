@@ -55,5 +55,5 @@ for (const browser of ['chrome', 'firefox', 'safari']) {
   }
   await cp(`extension/${browser}/manifest.json`, `${dest}/manifest.json`);
   await writeFile(`dist/extension/${browser}.zip`, await zipDirectory(dest));
-  console.log(`Extensión ${browser}: ${dest}.zip`);
+  console.log(`Extension ${browser}: ${dest}.zip`);
 }

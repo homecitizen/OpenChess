@@ -21,9 +21,9 @@ describe('importación chess.com', () => {
   });
   it('muestra errores útiles de API y enlaces sin contexto', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 429 })));
-    await expect(fetchMonth('test', '2026-12')).rejects.toThrow('limitado');
-    await expect(fetchArchives('!!')).rejects.toThrow('usuario');
-    await expect(fetchGameByLink('https://www.chess.com/game/live/1', '')).rejects.toThrow('API pública');
+    await expect(fetchMonth('test', '2026-12')).rejects.toThrow('rate-limited');
+    await expect(fetchArchives('!!')).rejects.toThrow('username');
+    await expect(fetchGameByLink('https://www.chess.com/game/live/1', '')).rejects.toThrow('public API');
   });
   it('importa por fragmento sin tratar contenido como HTML', () => {
     expect(readImport('#pgn=1.+e4+e5+*&user=test').pgn).toBe('1. e4 e5 *');

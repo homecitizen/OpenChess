@@ -8,3 +8,4 @@ safari-project/
 *.log
 .env*
 !.env.example
+.claude/

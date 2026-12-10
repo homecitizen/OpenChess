@@ -1,65 +1,75 @@
-# Decisiones
+# Decisions
 
-## Extensión con análisis integrado · 2026-12-06
+## English/Spanish interface · extension 1.3.0 · 2026-12-11
 
-- El usuario solicita terminar una partida y analizarla con un clic. La versión 1.1 incluye una copia de la app, Stockfish WASM y ECO dentro de cada extensión. Por defecto abre su propio app/index.html y no requiere servidor, publicación ni configurar una URL. La URL alternativa anterior sigue siendo compatible y se puede borrar desde opciones.
-- El botón requiere señales visibles de final y se retira al detectar otra partida activa. Se observan cambios en el mismo /play/online, además de enlaces de archivo y navegación SPA. La instalación en el navegador sigue siendo un paso inicial necesario.
-- Para evitar el retraso de publicación y los bloqueos Cloudflare de la API, se leen primero las jugadas ya renderizadas. Chess.js valida SAN y figurines, numeración desde 1 y continuidad. Se comprueba el tablero final si está disponible. Sin tablero se exige una posición terminal. Las secuencias incompletas no se envían como partidas completas. Si no puede validarse la lista se conserva la alternativa por enlace y usuario. Si también falla, se requiere PGN.
-- Los nombres solo se asignan con colores explícitos. El orden de los jugadores en la página puede estar invertido por la orientación del tablero, por lo que se usan Blancas/Negras como alternativa.
-- El content script incluye chess.js para reglas, y Stockfish se ejecuta en la nueva pestaña de análisis. CSP permite wasm-unsafe-eval para el motor local. Se conserva solo el permiso storage y los content scripts de chess.com.
-- Los ZIP incorporan archivos anidados y las licencias. Ocultamos enlaces de instalación y bookmarklet dentro de la app de extensión, donde ya no son necesarios.
-- Build, lint, 25 tests unitarios/integración y 22 E2E pasan con el nuevo paquete. Web-ext informa cero errores y 11 advertencias del analizador estático al incluir la app completa: diez asignaciones innerHTML en plantillas y una limitación del analizador en el cargador minificado original de Stockfish. Los campos externos de las plantillas se escapan con escapeHtml o se escriben con textContent/value. Son advertencias que habrá que justificar en una revisión de tienda, no una publicación o firma ya realizada.
-- Verificación ampliada en perfiles aislados Chrome/Firefox. El fixture pasa de activa a terminada sin cambiar de URL, muestra un solo botón, reconoce un caballo como icono, abre la app incluida y completa análisis a profundidad 16 con toda la API bloqueada. El botón desaparece al comenzar otra partida. La verificación utiliza fixtures del DOM y no una partida en una cuenta real de Chess.com. El DOM de terceros puede cambiar.
+- The interface is bilingual. English is the reference language and Spanish is a second table in `src/i18n.ts`, typed as `Record<MessageKey, string>` so a missing Spanish key fails `tsc`. No i18n library was added: a flat table with `{placeholder}` interpolation is enough and keeps the bundle small.
+- The language comes from `localStorage` (the user's explicit choice) or `navigator.languages`; anything other than Spanish falls back to English. The EN/ES switch rebuilds the page through a reload, saving the PGN, depth, selected move and whether an analysis existed in `sessionStorage`; the analysis is then restored from the IndexedDB cache. This avoids re-binding every static element at runtime.
+- Errors thrown by the engine, PGN parser, chess.com API and classifier use the same table, so they appear in the active language. `Grade` gains an optional `reasonKey`; the display translates it and falls back to the stored text for older cached analyses. Move explanations are re-derived from the stored lines when shown, so cached analyses also follow the language. Cache keys and rules version are unchanged.
+- Category labels in `CATEGORY` are getters that follow the active language; colors, icons and thresholds are unchanged.
+- The extension uses WebExtension `_locales` (`en` default, `es`), `__MSG_*__` in the three manifests and `i18n.getMessage` with English fallbacks in the content script, background and options page. Version bumped to 1.3.0. The chess.com end-of-game detection still matches both English and Spanish site text.
+- Vitest pins English in `tests/setup.ts`; Node exposes the host locale through `navigator`, which would otherwise make assertions machine-dependent. The main E2E suite runs with an `es-ES` browser locale, and a new E2E case checks English detection and switching to Spanish while keeping the analysis.
+- README and DECISIONS are written in English for the repository.
 
-Las decisiones históricas de URL obligatoria y extensión como lanzador quedan sustituidas por este apartado.
+## Extension with built-in analysis · 2026-12-06
 
-- 2026-12-06: repositorio inicialmente vacío. Vite + TypeScript sin framework y Chessground para mantener un build estático pequeño. Interfaz propia en español, sin recursos visuales de chess.com.
-- Stockfish npm, WASM lite de un solo hilo, MultiPV 3 y profundidad 16 por defecto. No requiere SharedArrayBuffer ni cabeceras COOP/COEP, compatibles con GitHub Pages. Se fijará la versión en package-lock.json y se copiarán binarios y licencia al build.
-- Las evaluaciones almacenadas son siempre desde blancas; UCI habla desde quien mueve. Las tablas reglamentarias prevalecen sobre la evaluación del motor. Se conserva el historial UCI para repeticiones.
-- Las categorías son heurísticas transparentes, no una réplica del algoritmo propietario de chess.com. Todos los umbrales viven en classification/config.ts. Brillante exige evidencia material legal y confirmación de línea; no basta con mover una pieza a una casilla atacada.
-- Precisión tipo Lichess: fórmula pública por jugada y combinación de media ponderada por volatilidad y media armónica. Se documentarán las diferencias de implementación.
-- Los enlaces no permiten resolver directamente el PGN mediante la API pública documentada: la app ofrece búsqueda por usuario/mes; la extensión pasa contexto visible y la app consulta archivos públicos. Nunca se usarán endpoints privados.
-- Las explicaciones son reglas deterministas. Se expondrá explainMove(position, move, bestLine) y un adaptador opcional; no se enviarán partidas ni claves a terceros por defecto.
-- Se creará una extensión MV3 con variantes Chrome/Firefox, sin motor en chess.com, y un bookmarklet configurable para la URL real del despliegue. No hay un alojamiento publicado que pueda asumirse.
-- Stockfish fijado a 19.0.1. Cada búsqueda usa Hash limpio; si la jugada real no está entre las tres PV se evalúa con searchmoves a la misma profundidad. No se comparan directamente los scores de raíz y de una búsqueda hija con horizonte distinto. Se guarda además el análisis de todas las posiciones para navegar.
-- Brillante no excluye automáticamente una jugada que descubre mate: la ventaja trivial se comprueba en la segunda opción. Exigir win% <90 en la mejor evaluación descartaría los sacrificios tácticos correctos que fuerzan mate. La evidencia de sacrificio debe persistir tras la respuesta propia; Bxh7+ entrega dos puntos netos (alfil menos peón), no tres.
-- La profundidad real de un mate puede ser menor a la solicitada. Se muestra en cada posición. Las evaluaciones terminales llevan signo del ganador; el UI muestra 1–0/0–1 en vez de una distancia ficticia al mate.
-- La precisión es tipo Lichess con media armónica y media ponderada por volatilidad, sin prometer igualdad con Lichess ni chess.com. Las diferencias están en README.
-- Firefox MV3 usa background scripts y versión mínima 142 (incluye compatibilidad de data_collection_permissions). Chrome usa service worker. Se configura la URL de la app una vez, porque no existe despliegue remoto suministrado. El bookmarklet deriva la URL del despliegue actual.
-- Los tests de API usan respuestas deterministas; se comprobó además la API real de erik/2024/01: HTTP 200, CORS *, 81 partidas. No se usan endpoints de callback ni scraping.
-- Las pruebas de navegador requieren ejecutarse fuera del sandbox de red local, que bloquea sockets a 127.0.0.1. No cambia el comportamiento de la app.
-- Verificados ambos PGN con Stockfish real a profundidad 16: Morphy 98,4 / rivales 79,9; pastor blancas 89,3 / negras 16,9. Se guardan scores, etiquetas y pérdidas por jugada en verification/. Las cifras varían si se cambia la profundidad o el motor.
-- Se sustituyó la selección ECO manual inicial por 3.865 aperturas / 7.982 posiciones de lichess-org/chess-openings (CC0), fijadas al SHA de eco-source.json. Los FEN se generan fuera del navegador para evitar miles de reproducciones PGN al abrir. Los prefijos heredan el nombre ya alcanzado. El libro no prevalece si hay mate: la base también contiene trampas como el mate del loco. Versión de caché incrementada a 2.
+- The user asked to finish a game and analyze it with one click. Version 1.1 bundles a copy of the app, Stockfish WASM and ECO inside each extension. By default it opens its own app/index.html and needs no server, publication or configured URL. The previous alternative URL remains supported and can be cleared from the options.
+- The button requires visible end-of-game signals and is removed when another active game is detected. Changes are observed on the same /play/online page, as well as archive links and SPA navigation. Installing in the browser is still a required first step.
+- To avoid publication delays and Cloudflare blocks on the API, the moves already rendered are read first. Chess.js validates SAN and figurines, numbering from 1 and continuity. The final board is checked when available. Without a board a terminal position is required. Incomplete sequences are never sent as complete games. If the list cannot be validated, the link-and-user fallback is kept. If that also fails, a PGN is required.
+- Names are only assigned with explicit colors. The order of players on the page can be inverted by the board orientation, so White/Black are used as a fallback.
+- The content script bundles chess.js for the rules, and Stockfish runs in the new analysis tab. The CSP allows wasm-unsafe-eval for the local engine. Only the storage permission and the chess.com content scripts are kept.
+- The ZIPs include nested files and the licenses. Installation links and the bookmarklet are hidden inside the extension's app, where they are no longer needed.
+- Build, lint, 25 unit/integration tests and 22 E2E tests pass with the new package. web-ext reports zero errors and 11 static-analyzer warnings when the full app is included: ten innerHTML assignments in templates and one analyzer limitation in Stockfish's original minified loader. External fields in the templates are escaped with escapeHtml or written with textContent/value. These are warnings to justify in a store review, not a publication or signature already made.
+- Extended verification in isolated Chrome/Firefox profiles. The fixture goes from active to finished without changing URL, shows a single button, recognizes a knight icon, opens the bundled app and completes a depth-16 analysis with the API fully blocked. The button disappears when another game starts. Verification uses DOM fixtures, not a game on a real Chess.com account. Third-party DOM may change.
 
-## Cierre verificado · 2026-12-06
+The historical decisions about a mandatory URL and the extension as a launcher are superseded by this section.
 
-El usuario reanudó el trabajo tras la pausa. Se completaron la instalación real de Firefox, la revisión visual del análisis terminado y la optimización del libro ECO.
+- 2026-12-06: initially empty repository. Vite + TypeScript without a framework and Chessground, to keep a small static build. Original interface (initially in Spanish), with no chess.com visual assets.
+- Stockfish from npm, single-thread lite WASM, MultiPV 3 and depth 16 by default. It needs neither SharedArrayBuffer nor COOP/COEP headers, so it is compatible with GitHub Pages. The version is pinned in package-lock.json and the binaries and license are copied into the build.
+- Stored evaluations are always from White's side; UCI speaks from the side to move. Rule-based draws take precedence over the engine evaluation. The UCI history is kept for repetitions.
+- Categories are transparent heuristics, not a replica of chess.com's proprietary algorithm. All thresholds live in classification/config.ts. Brilliant requires legal material evidence and line confirmation; moving a piece to an attacked square is not enough.
+- Lichess-style accuracy: the public per-move formula and a combination of the volatility-weighted mean and the harmonic mean. Implementation differences are documented.
+- Links cannot be resolved directly to a PGN through the documented public API: the app offers search by user/month; the extension passes visible context and the app queries public archives. Private endpoints are never used.
+- Explanations are deterministic rules. explainMove(position, move, bestLine) and an optional adapter are exposed; no games or keys are sent to third parties by default.
+- An MV3 extension is created with Chrome/Firefox variants, with no engine on chess.com, plus a bookmarklet configurable for the real deployment URL. No published hosting can be assumed.
+- Stockfish pinned to 19.0.1. Each search uses a cleared hash; if the real move is not among the three PVs it is evaluated with searchmoves at the same depth. Root scores and child-search scores with different horizons are never compared directly. The analysis of every position is also stored for navigation.
+- Brilliant does not automatically exclude a move that uncovers mate: the trivial advantage is checked on the second choice. Requiring win% <90 on the best evaluation would discard correct tactical sacrifices that force mate. The sacrifice evidence must persist after the sacrificing side's own reply; Bxh7+ gives up two net points (bishop minus pawn), not three.
+- The real depth of a mate can be lower than requested. It is shown for each position. Terminal evaluations carry the winner's sign; the UI shows 1–0/0–1 instead of a fictitious distance to mate.
+- Accuracy is Lichess-style with harmonic and volatility-weighted means, without promising equality with Lichess or chess.com. The differences are in the README.
+- Firefox MV3 uses background scripts and minimum version 142 (which supports data_collection_permissions). Chrome uses a service worker. The app URL is configured once, because no remote deployment was provided. The bookmarklet derives the URL from the current deployment.
+- API tests use deterministic responses; the real API was also checked with erik/2024/01: HTTP 200, CORS *, 81 games. No callback endpoints or scraping are used.
+- Browser tests need to run outside the local network sandbox, which blocks sockets to 127.0.0.1. This does not change the app's behavior.
+- Both PGNs verified with real Stockfish at depth 16: Morphy 98.4 / opponents 79.9; Scholar's mate White 89.3 / Black 16.9. Scores, labels and per-move losses are stored in verification/. The figures vary if the depth or the engine changes.
+- The initial hand-picked ECO selection was replaced by 3,865 openings / 7,982 positions from lichess-org/chess-openings (CC0), pinned to the SHA in eco-source.json. FENs are generated outside the browser to avoid thousands of PGN replays on load. Prefixes inherit the name already reached. The book does not take precedence when there is a mate: the database also contains traps such as fool's mate. Cache version bumped to 2.
 
-### Decisiones al reanudar
+## Verified wrap-up · 2026-12-06
 
-- Firefox se instala temporalmente en un perfil aislado mediante su RDP local: getRoot → addonsActor → installTemporaryAddon. El test consulta los targets de la extensión, descarta el documento vacío del depurador y configura su API browser.storage desde el contexto real. Los clics en chess.com y el análisis posterior se prueban con Playwright. No se toca ningún perfil ni preferencia del usuario y no se desactiva la firma de extensiones. Chrome configura su URL por la página de opciones. Las páginas internas de Firefox no se instrumentan con Playwright.
-- El libro ECO se divide en cinco grupos A–E, derivados de eco.json por prepare-openings.mjs. Se regeneran al actualizar la fuente y antes de dev/build. Un test comprueba igualdad completa de posiciones y etiquetas. El algoritmo y los informes de precisión no cambian.
-- El núcleo y el libro se importan al analizar, después de consultar IndexedDB. El JavaScript inicial baja de ~1,2 MB a ~110 KB (~40 KB gzip). Ningún chunk supera 350 KB y desaparece el aviso de Vite. La caché evita las descargas del libro y del motor.
-- La cancelación deja de esperar una importación lenta inmediatamente; los errores posteriores quedan observados sin sobrescribir el estado cancelado. El manifiesto del motor también recibe AbortSignal. Si falla la descarga del núcleo o del libro se muestra un error en español con instrucciones para recargar.
-- Las capturas esperan a que terminen las animaciones del tablero, para inspeccionar posiciones reales sin piezas a medio movimiento.
+The user resumed the work after a pause. The real Firefox installation, the visual review of the finished analysis and the ECO book optimization were completed.
 
-### Verificación final
+### Decisions on resuming
 
-- Build y lint pasan, sin avisos de tamaño de Vite.
-- 25 tests unitarios/integración pasan: Stockfish WASM real en Node, perspectivas, MultiPV, búsquedas restringidas, mates fallados, sacrificio de Morphy, repeticiones, cancelación y fidelidad de los fragmentos ECO.
-- 22 casos E2E pasan, sin omisiones: app y extensiones reales en Chromium/Firefox, WASM, caché, red lenta/error de descarga, importación API/fragmento, navegación, gráfica, cancelación, móvil/escritorio, piezas, variantes, subpromoción, bookmarklet y hosting en /chess-analyzer/.
-- Firefox: instalación temporal confirmada y manifiesto sin avisos; web-ext lint 10.9.0 sin errores ni avisos. La configuración de la prueba usa la API real de la extensión; la página de opciones se cubre en Chrome y sus fuentes son compartidas.
-- Se inspeccionaron visualmente las capturas del análisis terminado en escritorio y móvil. Se guardan en test-results/ al ejecutar E2E.
-- Los dos PGN se volvieron a analizar a profundidad 16: Morphy 98,4 / rivales 79,9; pastor blancas 89,3 / negras 16,9. Informes completos en verification/.
+- Firefox is installed temporarily in an isolated profile through its local RDP: getRoot → addonsActor → installTemporaryAddon. The test queries the extension targets, discards the debugger's empty document and configures its browser.storage API from the real context. Clicks on chess.com and the subsequent analysis are tested with Playwright. No user profile or preference is touched and extension signing is not disabled. Chrome configures its URL through the options page. Firefox's internal pages are not instrumented with Playwright.
+- The ECO book is split into five groups A–E, derived from eco.json by prepare-openings.mjs. They are regenerated when the source is updated and before dev/build. A test checks full equality of positions and labels. The algorithm and the accuracy reports do not change.
+- The core and the book are imported when analyzing, after checking IndexedDB. Initial JavaScript drops from ~1.2 MB to ~110 KB (~40 KB gzip). No chunk exceeds 350 KB and the Vite warning disappears. The cache avoids downloading the book and the engine.
+- Cancelling stops waiting for a slow import immediately; later errors are still observed without overwriting the cancelled state. The engine manifest also receives the AbortSignal. If downloading the core or the book fails, an error with instructions to reload is shown.
+- Screenshots wait for board animations to finish, so real positions are inspected without pieces mid-move.
 
-### Entrega y límites
+### Final verification
 
-- No quedan tareas obligatorias de implementación o verificación pendientes. Las etiquetas especiales son heurísticas transparentes; la precisión y la fuerza del motor tienen los límites descritos en README.
-- Los enlaces sin contexto requieren el usuario de un jugador porque la API pública no resuelve IDs directamente. La extensión y el bookmarklet aportan el contexto visible cuando está disponible.
-- Se entregan carpetas y ZIP Chrome/Firefox en dist/extension/, más el build estático completo en dist/. La URL del despliegue se configura una vez en la extensión.
-- No se ha creado un remoto, publicado GitHub Pages ni firmado extensiones en tiendas: el encargo solicita una app desplegable e instrucciones, y no aporta un destino de publicación. README y el workflow permiten hacerlo posteriormente.
+- Build and lint pass, with no Vite size warnings.
+- 25 unit/integration tests pass: real Stockfish WASM in Node, perspectives, MultiPV, restricted searches, missed mates, Morphy's sacrifice, repetitions, cancellation and fidelity of the ECO chunks.
+- 22 E2E cases pass, with no skips: real app and extensions in Chromium/Firefox, WASM, cache, slow network/download error, API/fragment import, navigation, chart, cancellation, mobile/desktop, pieces, variations, underpromotion, bookmarklet and hosting under /chess-analyzer/.
+- Firefox: temporary installation confirmed and manifest without warnings; web-ext lint 10.9.0 with no errors or warnings. The test setup uses the real extension API; the options page is covered in Chrome and its sources are shared.
+- Screenshots of the finished analysis on desktop and mobile were inspected visually. They are saved in test-results/ when running E2E.
+- Both PGNs were re-analyzed at depth 16: Morphy 98.4 / opponents 79.9; Scholar's mate White 89.3 / Black 16.9. Full reports in verification/.
 
-### Comandos
+### Delivery and limits
+
+- No mandatory implementation or verification tasks remain. Special labels are transparent heuristics; accuracy and engine strength have the limits described in the README.
+- Links without context need the username of a player because the public API does not resolve IDs directly. The extension and the bookmarklet provide the visible context when available.
+- Chrome/Firefox folders and ZIPs are delivered in dist/extension/, plus the full static build in dist/. The deployment URL is configured once in the extension.
+- At that point no remote had been created, GitHub Pages had not been published and no extensions had been signed for stores. The README and the workflow allow doing so later.
+
+### Commands
 
 ```powershell
 npm run dev
@@ -69,24 +79,24 @@ npm run build
 npm run test:e2e
 ```
 
-E2E requiere acceso a sockets locales; en este entorno hay que usar la ejecución permitida fuera del sandbox de red. No iniciar suites E2E simultáneas: comparten test-results/.
+E2E needs access to local sockets; in a sandboxed environment use an execution mode allowed outside the network sandbox. Do not run E2E suites simultaneously: they share test-results/.
 
-## Revisión visual y Safari · 2026-12-06
+## Visual review and Safari · 2026-12-06
 
-- Se adoptan los tonos carbón/verde y la distribución de las capturas del usuario: tablero de madera a la izquierda; resumen y revisión en el panel derecho. Las diez categorías permanecen en la pestaña Resumen y no en un bloque al pie. En móvil se apila el panel para conservar un tablero usable.
-- Se mantiene Chessground con piezas Cburnett de licencia abierta; la madera se genera con SVG procedural propio. No se descargan ni incluyen los recursos propietarios de Chess.com. No se promete una copia exacta de sus piezas ni sus clasificaciones.
-- La pestaña Jugadas muestra icono y nombre por movimiento. La tarjeta superior añade SAN, tipo, evaluación y mejor alternativa. Un distintivo sobre la casilla de llegada respeta el giro del tablero; se oculta al probar variantes sin evaluar. La gráfica usa puntos con los colores de clasificación.
-- Al finalizar se oculta el importador, recuperable mediante Importar partida. Resumen es la vista inicial; Empezar revisión y la navegación abren Jugadas.
-- Evaluación, reglas, umbrales, precisión y caché del motor no cambian. El trabajo ocurre en la CPU local mediante WASM/Worker, sin servidor de análisis ni sincronización entre dispositivos.
-- Se añade un paquete fuente Safari MV3 (background scripts/module) y un script de conversión para macOS/Xcode, compatible con el nombre actual safari-web-extension-packager y el anterior converter. La firma, instalación y ejecución real en Safari quedan pendientes de un Mac: este entorno Windows no permite verificarlas. Se documenta ese límite explícitamente; el ZIP no se anuncia como una app de Mac instalable.
-- Durante la comprobación en el Brave del usuario se detectó la ruta /analysis/game/live/{id}/review. Se normaliza al enlace público canónico y se añade una regresión unitaria y E2E, conservando el filtro de partidas terminadas.
-- Verificación: build y lint pasan; 26 unitarios/integración pasan; 22 E2E pasan en Chromium/Firefox y se repiten los dos casos de extensión tras corregir la ruta /review. Capturas de Resumen, Jugadas y móvil inspeccionadas. Extensión 1.2.0 recargada en el Brave del usuario.
+- The charcoal/green tones and the layout from the user's screenshots are adopted: board on the left; summary and review in the right panel. The ten categories stay in the Summary tab rather than in a footer block. On mobile the panel stacks to keep a usable board.
+- Chessground is kept with open-license Cburnett pieces; the board colors are our own. Chess.com's proprietary assets are not downloaded or included. No exact copy of their pieces or classifications is promised.
+- The Moves tab shows an icon and name per move. The top card adds SAN, type, evaluation and best alternative. A badge on the destination square respects board flipping; it is hidden while trying unevaluated variations. The chart uses points with the classification colors.
+- When finished the importer is hidden, and can be reopened with Import game. Summary is the initial view; Start review and navigation open Moves.
+- Evaluation, rules, thresholds, accuracy and the engine cache do not change. The work happens on the local CPU through WASM/Worker, with no analysis server or sync between devices.
+- A Safari MV3 source package is added (background scripts/module) along with a conversion script for macOS/Xcode, compatible with the current name safari-web-extension-packager and the older converter. Signing, installing and actually running in Safari remain pending on a Mac: this Windows environment cannot verify them. This limit is documented explicitly; the ZIP is not advertised as an installable Mac app.
+- While testing in the user's Brave, the route /analysis/game/live/{id}/review was found. It is normalized to the canonical public link and a unit and E2E regression were added, keeping the finished-games filter.
+- Verification: build and lint pass; 26 unit/integration pass; 22 E2E pass in Chromium/Firefox and the two extension cases were repeated after fixing the /review route. Summary, Moves and mobile screenshots inspected. Extension 1.2.0 reloaded in the user's Brave.
 
-## Partidas recién terminadas · extensión 1.2.1 · 2026-12-06
+## Just-finished games · extension 1.2.1 · 2026-12-06
 
-- Fallo observado en Brave: la lectura de la lista de jugadas no produjo un PGN válido, la app recurrió a la API pública y esta búsqueda no encontró la partida. Se comprobó después que el PGN completo estaba disponible en Compartir → PGN. Una consulta posterior a la API ya incluía la partida; no se atribuye el fallo inicial a un retraso o caché específicos sin evidencia.
-- Se incorpora la exportación oficial como alternativa automática antes de recurrir a la API. Se abre la interfaz Compartir, se selecciona PGN, se valida la secuencia con chess.js y, cuando existe, el encabezado Link debe coincidir con la partida actual. Se ignoran campos ocultos, inválidos o de otra partida y se cierra únicamente el diálogo abierto por la extensión. No se utilizan endpoints privados, descargas ni el portapapeles.
-- Se admiten también los enlaces actuales /game/{id}, además de /game/live/{id} y sus rutas de revisión. No se modifica la prohibición de analizar partidas en curso.
-- La espera de exportación está acotada a seis segundos; un cambio de URL o de estado de la partida cancela esa importación. Se conserva la API pública como última alternativa y el error explica cómo acceder al PGN manualmente.
-- Build y lint pasan. 27 pruebas unitarias/integración y 22 E2E pasan. La nueva regresión abre Compartir → PGN con la API totalmente bloqueada y una lista de jugadas ausente, tanto en Chromium como en Firefox. La versión 1.2.1 se ha recargado en el Brave del usuario y su partida real se ha importado automáticamente con 55 medias jugadas, iniciando Stockfish a profundidad 16.
-- Comprobación final en el Brave real: «Análisis completo · 55 medias jugadas · profundidad 16. Guardado en este dispositivo». El resultado queda abierto para el usuario.
+- Failure observed in Brave: reading the move list did not produce a valid PGN, the app fell back to the public API and that search did not find the game. It was later confirmed that the full PGN was available in Share → PGN. A later API query already included the game; the initial failure is not attributed to a specific delay or cache without evidence.
+- The official export is added as an automatic fallback before using the API. The Share interface is opened, PGN is selected, the sequence is validated with chess.js and, when present, the Link header must match the current game. Hidden, invalid or other-game fields are ignored and only the dialog opened by the extension is closed. No private endpoints, downloads or the clipboard are used.
+- Current /game/{id} links are also accepted, in addition to /game/live/{id} and their review routes. The ban on analyzing ongoing games is unchanged.
+- Waiting for the export is capped at six seconds; a URL or game-state change cancels that import. The public API is kept as the last fallback and the error explains how to get the PGN manually.
+- Build and lint pass. 27 unit/integration tests and 22 E2E tests pass. The new regression opens Share → PGN with the API fully blocked and no move list, in both Chromium and Firefox. Version 1.2.1 was reloaded in the user's Brave and their real game was imported automatically with 55 half-moves, starting Stockfish at depth 16.
+- Final check in the real Brave: “Análisis completo · 55 medias jugadas · profundidad 16. Guardado en este dispositivo” (“Analysis complete · 55 half-moves · depth 16. Saved on this device”). The result was left open for the user.

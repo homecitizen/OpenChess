@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { Chess, type Color } from 'chess.js';
 import type { Game } from '../chess/game';
 import { uci } from '../chess/game';
@@ -17,22 +18,22 @@ function terminal(chess: Chess): Evaluation | undefined {
   if (chess.isDraw()) return { fen: chess.fen(), depth: 0, terminal: 'draw', lines: [{ rank: 1, depth: 0, score: { type: 'cp', value: 0 }, moves: [] }] };
 }
 export async function analyzeGame(game: Game, engine: Engine, depth: number, signal?: AbortSignal, onProgress?: (p: Progress) => void): Promise<Analysis> {
-  if (!Number.isInteger(depth) || depth < 8 || depth > 24) throw new Error('La profundidad debe estar entre 8 y 24.');
+  if (!Number.isInteger(depth) || depth < 8 || depth > 24) throw new Error(t('analysis.depthRange'));
   const positions: Evaluation[] = []; const moves: AnalyzedMove[] = [];
   const total = game.positions.length + game.moves.length;
   let done = 0;
-  const checkAbort = () => { if (signal?.aborted) throw new DOMException('Análisis cancelado', 'AbortError'); };
+  const checkAbort = () => { if (signal?.aborted) throw new DOMException(t('analysis.cancelled'), 'AbortError'); };
   const report = (stage: string) => { onProgress?.({ done, total, stage }); };
-  report('Preparando Stockfish WASM…'); checkAbort(); await engine.init(); checkAbort();
+  report(t('analysis.preparing')); checkAbort(); await engine.init(); checkAbort();
   const replay = new Chess(game.initialFen);
   for (const [i, position] of game.positions.entries()) {
-    checkAbort(); report(`Evaluando posición ${i + 1} de ${game.positions.length}`);
+    checkAbort(); report(t('analysis.evaluating', { i: i + 1, total: game.positions.length }));
     positions.push(terminal(replay) ?? await engine.evaluate(position, depth, signal));
-    done++; report(`Posición ${i + 1} evaluada`);
+    done++; report(t('analysis.evaluated', { i: i + 1 }));
     if (i < game.moves.length) replay.move(uci(game.moves[i]));
   }
   for (const [i, move] of game.moves.entries()) {
-    checkAbort(); report(`Clasificando ${i + 1} de ${game.moves.length}: ${move.san}`);
+    checkAbort(); report(t('analysis.classifying', { i: i + 1, total: game.moves.length, san: move.san }));
     const token = uci(move); const before = positions[i]; const after = positions[i + 1];
     let played = before.lines.find(line => line.moves[0] === token);
     // A real terminal state (including repetition) must override PV search scores.
@@ -42,7 +43,7 @@ export async function analyzeGame(game: Game, engine: Engine, depth: number, sig
       previousOpponentLoss: moves[i - 1]?.loss, previousOpponentScore: positions[i - 1]?.lines[0].score });
     moves.push({ ...grade, ply: i + 1, san: move.san, uci: token, color: move.color, playedLine: played,
       explanation: explainMove(move.before, token, before.lines[0], { grade, played }) });
-    done++; report(`Jugada ${i + 1} clasificada`);
+    done++; report(t('analysis.classified', { i: i + 1 }));
   }
   const wins = positions.map(p => winPercent(p.lines[0].score));
   const summary = (color: Color): PlayerSummary => {

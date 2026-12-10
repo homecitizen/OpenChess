@@ -1,95 +1,101 @@
 # OpenChess
 
-Analizador gratuito de partidas de ajedrez: Vite + TypeScript, chess.js, Chessground y Stockfish 19 WASM. Web completamente estática, sin registro, servidor ni suscripción. Interfaz propia e independiente; no está afiliada ni respaldada por chess.com o Lichess.
+A free chess game analyzer: Vite + TypeScript, chess.js, Chessground and Stockfish 19 WASM. A fully static website with no sign-up, server or subscription. The interface is available in **English and Spanish**. It is an independent project, not affiliated with or endorsed by chess.com or Lichess.
 
-## Ejecutar en local
+## Run locally
 
-Requiere Node.js 22.12+ (o 24/26) y npm.
+Requires Node.js 22.12+ (or 24/26) and npm.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Abre la dirección que muestra Vite, normalmente <http://127.0.0.1:5173/>. `predev` copia automáticamente el motor desde npm. No abras `index.html` con `file://`: WASM y Workers necesitan HTTP(S).
+Open the address Vite prints, usually <http://127.0.0.1:5173/>. `predev` copies the engine from npm automatically. Do not open `index.html` through `file://`: WASM and Workers need HTTP(S).
 
 ```bash
 npm run build
 npm run preview
 ```
 
-El resultado en `dist/` es autónomo: JavaScript, CSS, Worker, WASM (~1,8 MB), licencia y extensiones descargables. No usa fuentes, imágenes ni scripts de CDN. El análisis de PGN funciona sin conexiones externas una vez descargados los recursos. No hay un service worker de instalación/offline.
+The output in `dist/` is self-contained: JavaScript, CSS, Worker, WASM (~1.8 MB), license and downloadable extensions. It loads no fonts, images or scripts from a CDN. PGN analysis works without external connections once the assets are downloaded. There is no install/offline service worker.
 
-## Uso
+## Languages
 
-1. **PGN:** pega una partida estándar o carga uno de los dos ejemplos incorporados. Admite cabeceras, comentarios, variantes PGN y posiciones iniciales FEN; se analiza la línea principal.
-2. **Usuario:** introduce un usuario de chess.com y mes. Si dejas el mes vacío, usa el último archivo publicado. Elige una partida de la lista.
-3. **Enlace:** pega un enlace de partida terminada, el usuario de uno de los jugadores y, opcionalmente, el mes. La API pública no tiene búsqueda documentada por ID. Sin mes, la app recorre los archivos del usuario en orden descendente, secuencialmente y con cancelación. Un enlace desnudo no permite deducir el jugador: la interfaz lo explica y permite introducirlo. No se usan endpoints privados ni proxies.
-4. Elige profundidad (8–24; **16 por defecto**) y pulsa **Analizar partida**. El progreso cuenta posiciones evaluadas y jugadas clasificadas; cada posición puede tardar de forma diferente. Cancelar destruye el Worker y no guarda un análisis incompleto.
-5. Navega con la lista, gráfica, botones o **← → Inicio Fin**. La flecha verde muestra la mejor continuación **de la posición visible**. El detalle de la jugada muestra la alternativa **de la posición anterior**. Puedes girar el tablero, ocultar la flecha o probar variantes legales arrastrando/clicando piezas; las variantes manuales quedan marcadas **sin evaluar**, con botón para regresar. La promoción permite elegir dama, torre, alfil o caballo.
-6. El resumen muestra precisión de cada jugador y las diez categorías. Descarga el análisis completo como JSON. Hasta 20 análisis completos se guardan en IndexedDB, indexados por PGN, profundidad, motor y versión de las reglas. «Cómo funciona → Borrar caché» los elimina. Si el almacenamiento está bloqueado, el análisis funciona en memoria y lo comunica.
+The app picks English or Spanish from the browser language (any other language falls back to English). The **EN / ES** switch in the header changes it at any time; the choice is remembered in `localStorage`, and the current game, analysis and position are kept across the switch. All interface text lives in [`src/i18n.ts`](src/i18n.ts); the Spanish table is type-checked against the English keys, so a missing translation fails the build.
 
-## Cómo se calcula
+Move explanations are rebuilt when they are displayed, so analyses saved in the cache also follow the selected language. The browser extension uses the standard WebExtension `_locales` (`extension/shared/_locales/en|es`) and follows the browser UI language. Opening names from the ECO database are in English in both languages.
 
-El motor usa UCI en un Web Worker dedicado, variante **Stockfish 19.0.1 lite-single**, un hilo, Hash 32 MB y **MultiPV 3**. No requiere SharedArrayBuffer ni cabeceras COOP/COEP, que GitHub Pages no permite configurar. La variante lite incluye una red neuronal menor y es menos fuerte que la versión completa; la profundidad finita nunca garantiza la verdad absoluta.
+## Usage
 
-- Se evalúan las N+1 posiciones, conservando el FEN inicial y todo el historial UCI para reconocer repeticiones. Se guarda cp/mate, profundidad realmente alcanzada, mejor jugada y hasta tres líneas legales. Solo se aceptan evaluaciones exactas, sin `lowerbound`/`upperbound`, del mismo nivel de profundidad completo.
-- Toda evaluación almacenada está normalizada **desde blancas**. Antes de medir una jugada se convierte a la perspectiva del jugador que mueve. Los mates se convierten en 100%/0%; las tablas reglamentarias en 50%. Las posiciones terminales se resuelven con chess.js, incluso repetición, regla de 50 movimientos y material insuficiente.
-- Si la jugada realizada está en MultiPV, se usa su evaluación en la raíz. Si no está, se hace una búsqueda adicional `searchmoves` a la misma profundidad, limpiando Hash entre búsquedas. Así no se resta una evaluación del rival con el signo incorrecto ni se comparan directamente búsquedas de profundidad distinta antes/después. El horizonte y el modo de búsqueda aún pueden producir pequeñas discrepancias; la pérdida negativa se limita a cero.
-- Probabilidad blanca: `win% = 50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`. La pérdida es `max(0, win%Mejor - win%Realizada)` desde quien mueve, en puntos porcentuales, **no centipeones**. La gráfica representa esa probabilidad derivada de la evaluación, con cp/mate en sus puntos.
-- Precisión por jugada: `clamp(103.1668 * exp(-0.04354 * pérdida) - 3.1669, 0, 100)`. La precisión del jugador promedia la media armónica y la media ponderada por volatilidad (desviación en ventanas de 2–8 posiciones, peso 0,5–12). Es una fórmula **tipo Lichess**, no una reproducción exacta de su código/versiones, ni del CAPS de chess.com. Incluye las jugadas de libro. Ver [modelo público de Lichess](https://lichess.org/page/accuracy).
+1. **PGN:** paste a standard game or load one of the two built-in examples. Headers, comments, PGN variations and FEN starting positions are supported; the main line is analyzed.
+2. **User:** enter a chess.com username and month. If the month is left empty, the latest published archive is used. Pick a game from the list.
+3. **Link:** paste the link of a finished game, the username of one of the players and, optionally, the month. The public API has no documented lookup by ID. Without a month, the app walks the user's archives from newest to oldest, sequentially and cancellably. A bare link does not reveal the player: the interface explains this and lets you enter it. No private endpoints or proxies are used.
+4. Choose a depth (8–24; **16 by default**) and press **Analyze game**. Progress counts evaluated positions and classified moves; each position can take a different amount of time. Cancelling destroys the Worker and does not save a partial analysis.
+5. Navigate with the move list, the chart, the buttons or **← → Home End**. The green arrow shows the best continuation **from the visible position**. The move detail shows the alternative **from the previous position**. You can flip the board, hide the arrow or try legal variations by dragging/clicking pieces; each manual variation is **evaluated live** by the same local Stockfish (up to depth 22, with an eval bar, arrow and three lines updated per depth) and compared with the game move. **← undoes** variation moves, “★ Best” plays the engine reply and “Back to the game” returns. While the full game is being analyzed, variations wait so they do not compete for the CPU. Promotion lets you choose queen, rook, bishop or knight.
+6. The summary shows each player's accuracy and the ten categories. Download the full analysis as JSON. Up to 20 complete analyses are stored in IndexedDB, keyed by PGN, depth, engine and rules version. “How it works → Clear cache” removes them. If storage is blocked, the analysis runs in memory and says so.
 
-Todos los umbrales de clasificación están en [`src/classification/config.ts`](src/classification/config.ts). Las reglas se aplican en orden y son auditables:
+## How it is calculated
 
-| Categoría | Regla |
+The engine speaks UCI in a dedicated Web Worker, using the **Stockfish 19.0.1 lite-single** build: one thread, 32 MB hash and **MultiPV 3**. It needs neither SharedArrayBuffer nor the COOP/COEP headers that GitHub Pages cannot configure. The lite build ships a smaller neural network and is weaker than the full version; a finite depth never guarantees absolute truth.
+
+- All N+1 positions are evaluated, keeping the initial FEN and the full UCI history so repetitions are recognized. The cp/mate score, the depth actually reached, the best move and up to three legal lines are stored. Only exact evaluations are accepted — no `lowerbound`/`upperbound` — from the same fully completed depth.
+- Every stored evaluation is normalized **from White's point of view**. Before a move is measured it is converted to the perspective of the player to move. Mates become 100%/0%; rule-based draws 50%. Terminal positions are resolved with chess.js, including repetition, the 50-move rule and insufficient material.
+- If the played move is among the MultiPV lines, its root evaluation is used. If not, an extra `searchmoves` search runs at the same depth, clearing the hash between searches. This avoids subtracting an opponent evaluation with the wrong sign and avoids comparing before/after searches of different depths directly. Horizon effects and search mode can still produce small discrepancies; a negative loss is clamped to zero.
+- White win probability: `win% = 50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`. The loss is `max(0, win%Best - win%Played)` from the mover's side, in percentage points, **not centipawns**. The chart plots that derived probability, with cp/mate on its points.
+- Per-move accuracy: `clamp(103.1668 * exp(-0.04354 * loss) - 3.1669, 0, 100)`. Player accuracy averages the harmonic mean (each move floored at 1, as Lichess does) and the volatility-weighted mean (standard deviation over 2–8 position windows, weight 0.5–12). It is a **Lichess-style** formula, not an exact reproduction of Lichess's code/versions, nor of chess.com's CAPS. Book moves are included. See [Lichess's public model](https://lichess.org/page/accuracy).
+
+All classification thresholds live in [`src/classification/config.ts`](src/classification/config.ts). The cut-offs follow the expected-points ranges chess.com publishes (0.02 / 0.05 / 0.10 / 0.20). Rules are applied in order and are auditable:
+
+| Category | Rule |
 | --- | --- |
-| Libro | FEN presente en la base ECO local y pérdida ≤3 pp, sin mate en las evaluaciones; no oculta errores demostrados ni mates de trampas catalogadas. |
-| Miss | Tras error rival ≥7 pp, se pierde un mate o una oportunidad de al menos 7 pp, con ganancia táctica ≥150 cp o evaluación ganadora ≥75%. |
-| Blunder | Pérdida >15 pp. |
-| Error | Pérdida >7 y ≤15 pp. |
-| Imprecisión | Pérdida >3 y ≤7 pp; también mate forzado perdido conservando gran ventaja. |
-| Brillante | Pérdida ≤1 pp; sacrificio aceptado y sostenido de al menos 2 puntos materiales en la PV, compensación ≥45%, y la segunda alternativa no es ya trivialmente ganadora (90%). |
-| Genial | Primera opción con separación ≥12 pp frente a la segunda y cambio de banda de resultado (25%/75%) o conservación exclusiva de mate. Requiere alternativa: una jugada legal forzada no basta. |
-| Mejor | Primera opción restante del motor. |
-| Excelente | Otra jugada con pérdida ≤1 pp. |
-| Bueno | Otra jugada con pérdida ≤3 pp. |
+| Book | FEN present in the local ECO database and loss ≤5 pp, with no mate in the evaluations; it does not hide proven mistakes or the mates of catalogued traps. |
+| Miss | After an opponent error ≥10 pp, a mate or an opportunity of at least 10 pp is missed, with a tactical gain ≥150 cp or a winning evaluation ≥75%. |
+| Blunder | Loss >20 pp. |
+| Mistake | Loss >10 and ≤20 pp. |
+| Inaccuracy | Loss >5 and ≤10 pp; also a missed forced mate while keeping a large advantage. |
+| Brilliant | Loss ≤2 pp; an accepted and sustained sacrifice of at least 2 material points in the PV, compensation ≥45%, and the second alternative is not already trivially winning (90%). |
+| Great | Engine's first choice with a gap ≥12 pp over the second and a change of result band (25%/75%) or the only move keeping a mate. Requires an alternative: a forced legal move is not enough. |
+| Best | Remaining engine first choice. |
+| Excellent | Another move with loss ≤2 pp. |
+| Good | Another move with loss ≤5 pp. |
 
-«Sacrificio real» exige que la línea acepte material en los primeros cuatro plies y que la pérdida persista tras la respuesta del sacrificante, o concluya en mate. Un intercambio con recaptura inmediata, una pieza meramente atacada y una jugada mala no cuentan. Para evitar excluir sacrificios que **descubren** un mate, se comprueba la ventaja trivial de la segunda opción, no el mate de la jugada hallada. Esto sigue siendo conservador: un sacrificio que el motor rehúsa o que queda fuera de su PV puede no recibir la etiqueta.
+A “real sacrifice” requires the line to accept material within the first four plies and the deficit to persist after the sacrificing side's reply, or to end in mate. An exchange with an immediate recapture, a merely attacked piece and a bad move do not count. To avoid excluding sacrifices that **uncover** a mate, the trivial advantage is checked on the second choice, not on the mate of the move found. This is still conservative: a sacrifice the engine declines, or that falls outside its PV, may not get the label.
 
-La base [`src/data/eco.json`](src/data/eco.json) incluye **7.982 posiciones de 3.865 aperturas** de [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), bajo CC0. Reconoce FEN, prefijos y transposiciones. Se genera fuera del navegador; las posiciones intermedias heredan el nombre de la apertura ya alcanzada, no de una variante futura. La revisión exacta y procedencia están en `src/data/eco-source.json`. El build y la app no consultan ningún servicio de aperturas. Para actualizar deliberadamente: `npm run update:openings`; para reproducir, define `OPENINGS_REVISION` con el SHA de ese archivo. Los nombres de esta fuente están en inglés. No toda jugada teórica está en la base y el motor puede rechazar variantes dudosas.
+The [`src/data/eco.json`](src/data/eco.json) database contains **7,982 positions from 3,865 openings** from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), under CC0. It recognizes FENs, prefixes and transpositions. It is generated outside the browser; intermediate positions inherit the name of the opening already reached, not of a later variation. The exact revision and provenance are in `src/data/eco-source.json`. Neither the build nor the app queries any opening service. To update deliberately: `npm run update:openings`; to reproduce, set `OPENINGS_REVISION` to that file's SHA. Names from this source are in English. Not every theoretical move is in the database, and the engine may reject dubious lines.
 
-El build divide el libro en cinco archivos por grupos A–E, comprobados contra la fuente completa, y los descarga al iniciar un análisis nuevo. La interfaz inicial carga unos **110 KB de JavaScript (~40 KB gzip)**. Recuperar un análisis de IndexedDB evita descargar tanto el libro como el motor. La cancelación libera la interfaz incluso si la descarga de aperturas está esperando; si falla, se explica cómo reintentar.
+The build splits the book into five files by group A–E, checked against the full source, and downloads them when a new analysis starts. The initial interface loads about **140 KB of JavaScript (~49 KB gzip)**. Restoring an analysis from IndexedDB avoids downloading both the book and the engine. Cancelling frees the interface even if the opening download is still pending; if it fails, the app explains how to retry.
 
-## Un clic desde chess.com
+## One click from chess.com
 
-`npm run build` genera:
+`npm run build` generates:
 
-- `dist/extension/chrome/` y `dist/extension/chrome.zip`.
-- `dist/extension/firefox/` y `dist/extension/firefox.zip`.
+- `dist/extension/chrome/` and `dist/extension/chrome.zip`.
+- `dist/extension/firefox/` and `dist/extension/firefox.zip`.
 
-También puedes descargar los ZIP desde «Cómo funciona» en la app compilada. En el servidor de desarrollo esos ZIP aún no existen: ejecuta build y preview para descargarlos.
+You can also download the ZIPs from “How it works” in the built app. On the dev server those ZIPs do not exist yet: run build and preview to download them.
 
-**Chrome / Edge:** abre `chrome://extensions` o `edge://extensions`, activa modo desarrollador, «Cargar descomprimida» y selecciona `dist/extension/chrome`. La extensión incluye la app, Stockfish y el libro ECO. Al finalizar una partida aparece **Analizar gratis** y un clic abre su análisis automáticamente. Funciona sin servidor local ni URL publicada. Si ya tenías una versión anterior con una URL configurada, deja ese campo vacío y guarda para usar la app incluida.
+**Chrome / Edge:** open `chrome://extensions` or `edge://extensions`, enable developer mode, choose “Load unpacked” and select `dist/extension/chrome`. The extension bundles the app, Stockfish and the ECO book. When a game ends, an **Analyze free** button appears and one click opens its analysis automatically. It works without a local server or a published URL. If you had an older version with a configured URL, clear that field and save to use the bundled app.
 
-**Firefox:** abre `about:debugging#/runtime/this-firefox`, «Cargar complemento temporal» y selecciona `dist/extension/firefox/manifest.json`. Incluye la misma app y abre el análisis con un clic al terminar. Es MV3 con background script (Firefox), mientras Chrome usa service worker. La instalación temporal desaparece al cerrar Firefox. Para distribución permanente requiere firma/publicación en AMO; no se ha publicado en tiendas.
+**Firefox:** open `about:debugging#/runtime/this-firefox`, “Load Temporary Add-on” and select `dist/extension/firefox/manifest.json`. It includes the same app and opens the analysis with one click when the game ends. It is MV3 with a background script (Firefox), while Chrome uses a service worker. A temporary installation disappears when Firefox closes. Permanent distribution requires signing/publishing on AMO; it has not been published to any store.
 
-La extensión 1.2.1 detecta señales visibles de final de partida, incluso en `/play/online` sin cambiar de URL. Lee las jugadas ya renderizadas y valida su secuencia con chess.js. Comprueba numeración completa y legalidad, y exige un final reglamentario o coincidencia con las piezas del tablero para evitar analizar una lista parcial. Reconoce figurines de piezas. Envía el PGN a la app incluida por fragmento y comienza el análisis automáticamente, también si la API pública está bloqueada o aún no ha publicado la partida. Si no puede validar las jugadas, abre automáticamente Compartir → PGN, lee y valida la exportación oficial, comprueba el ID de la partida y cierra ese diálogo. Si tampoco está disponible, utiliza el enlace y el jugador en la API pública. El DOM de terceros puede cambiar y, si ninguna vía funciona, habrá que importar el PGN. Se adapta a navegación SPA, evita duplicar el botón y lo retira al comenzar otra partida.
+Extension 1.3.0 detects visible end-of-game signals, including on `/play/online` without a URL change. It reads the moves already rendered and validates the sequence with chess.js. It checks complete numbering and legality, and requires a rule-based ending or a match with the board pieces to avoid analyzing a partial list. It recognizes piece figurines. It sends the PGN to the bundled app through the URL fragment and starts the analysis automatically, even when the public API is blocked or has not published the game yet. If it cannot validate the moves, it automatically opens Share → PGN, reads and validates the official export, checks the game ID and closes that dialog. If that is not available either, it uses the link and the player with the public API. Third-party DOM may change; if no path works, import the PGN manually. It adapts to SPA navigation, avoids duplicating the button and removes it when another game starts.
 
-Solo pide `storage` y acceso de content script a chess.com. Stockfish se ejecuta en la pestaña de análisis de la extensión. La CSP permite `wasm-unsafe-eval` para el motor WASM. Opcionalmente puedes elegir una URL HTTPS o localhost en opciones para utilizar una app alojada en otro destino. Dejarla vacía restablece la app incluida.
+It only requests `storage` and content-script access to chess.com. Stockfish runs in the extension's analysis tab. The CSP allows `wasm-unsafe-eval` for the WASM engine. Optionally, you can set an HTTPS or localhost URL in the options to use an app hosted elsewhere. Leaving it empty restores the bundled app.
 
-**Bookmarklet:** en la app abre «Cómo funciona» y arrastra el enlace **Analizar gratis** a tu barra de marcadores. Está generado con la URL del despliegue actual. Después abre una partida terminada de chess.com y pulsa el marcador. En navegadores que impidan arrastrar, crea un marcador y pega su URL `javascript:` copiada del enlace. Algunos navegadores/políticas CSP bloquean bookmarklets: utiliza la extensión o pega PGN. No hay que editar una URL ficticia en el código.
+**Bookmarklet:** in the app open “How it works” and drag the **Analyze free** link to your bookmarks bar. It is generated with the URL of the current deployment. Then open a finished chess.com game and click the bookmark. In browsers that block dragging, create a bookmark and paste the `javascript:` URL copied from the link. Some browsers/CSP policies block bookmarklets: use the extension or paste the PGN. There is no placeholder URL to edit in the code.
 
-## Apariencia y revisión
+## Look and review
 
-Interfaz de tonos oscuros y tablero de madera generado localmente. Las piezas Cburnett son de código abierto; no son los recursos gráficos de Chess.com. En escritorio, el panel **a la derecha del tablero** tiene dos pestañas: **Resumen** muestra precisión y las diez categorías para ambos jugadores; **Jugadas** muestra la clasificación de cada movimiento, la explicación de la jugada seleccionada, la mejor alternativa y las líneas del motor. El distintivo de la jugada aparece también sobre su casilla de llegada y la gráfica tiene puntos de colores. En móvil el panel se adapta debajo del tablero. «Importar partida» vuelve a abrir el formulario tras analizar.
+Layout and palette inspired by chess.com's game review: a green board with inner coordinates, an evaluation bar, players at the top/bottom with their accuracy, and a right-hand panel with the chart, coach, category summary, move list and controls at the bottom. Classification icons are original SVGs (`src/ui/icons.ts`) with the standard annotation symbols and equivalent colors; the Cburnett pieces are open source. No Chess.com graphic assets are used. On mobile the panel moves below the board. “Import game” reopens the form after an analysis.
 
-El análisis se calcula en la CPU de **tu ordenador**, dentro de un Web Worker WASM del navegador. No se envían posiciones a una nube. La API pública solo se consulta cuando hace falta importar la partida. La caché permanece en ese navegador/dispositivo, sin sincronización entre Windows y Mac.
+The analysis runs on **your computer's** CPU, inside a WASM Web Worker in the browser. No positions are sent to a cloud. The public API is only queried when a game needs to be imported. The cache stays in that browser/device, with no sync between Windows and Mac.
 
-## Safari en Mac (preparado, pendiente de verificar en macOS)
+## Safari on Mac (prepared, pending verification on macOS)
 
-El MacBook Air M4 puede ejecutar la app web y Stockfish WASM local. La carpeta de Chrome/Brave no se instala directamente en Safari. El build genera `dist/extension/safari/` y `safari.zip`, con manifiesto específico y la misma app incluida. Son **fuentes para empaquetar**, no una extensión firmada o una app de Mac lista para instalar.
+A MacBook Air M4 can run the web app and local Stockfish WASM. The Chrome/Brave folder does not install directly in Safari. The build generates `dist/extension/safari/` and `safari.zip`, with a dedicated manifest and the same bundled app. These are **sources for packaging**, not a signed extension or a ready-to-install Mac app.
 
-En el Mac, con Node y **Xcode completo** instalados:
+On the Mac, with Node and **full Xcode** installed:
 
 ```bash
 npm ci
@@ -97,17 +103,17 @@ npm run build
 bash scripts/package-safari.command
 ```
 
-El script utiliza `safari-web-extension-packager` (o el nombre anterior `safari-web-extension-converter`, según Xcode), crea `safari-project/` sin sobrescribir proyectos existentes y lo abre en Xcode. Elige el destino macOS y ejecuta la app contenedora. Después activa OpenChess en **Safari → Ajustes → Extensiones**, autorizando su acceso a Chess.com. Para pruebas sin firma sigue la configuración de desarrollo de Apple; para distribución habitual hay que firmar/empaquetar la app. Esta conversión y el flujo de Stockfish dentro de Safari necesitan comprobarse en un Mac: aquí solo se han probado Chromium/Brave y Firefox. Como alternativa inmediata, el mismo paquete Chrome funciona en Brave para Mac.
+The script uses `safari-web-extension-packager` (or the older name `safari-web-extension-converter`, depending on Xcode), creates `safari-project/` without overwriting existing projects and opens it in Xcode. Choose the macOS target and run the container app. Then enable OpenChess in **Safari → Settings → Extensions**, allowing it to access Chess.com. For unsigned testing follow Apple's development setup; for regular distribution the app must be signed/packaged. This conversion and the Stockfish flow inside Safari still need to be checked on a Mac: only Chromium/Brave and Firefox have been tested here. As an immediate alternative, the same Chrome package works in Brave for Mac.
 
-Referencias: [empaquetado oficial de Apple](https://developer.apple.com/documentation/safariservices/packaging-a-web-extension-for-safari), [ejecutar y probar una extensión Safari](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension).
+References: [Apple's official packaging guide](https://developer.apple.com/documentation/safariservices/packaging-a-web-extension-for-safari), [running and testing a Safari extension](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension).
 
-## Explicaciones y LLM opcional
+## Explanations and optional LLM
 
-[`explainMove(position, move, bestLine)`](src/explanations/explain.ts) genera texto local basado en evidencia: mate en N, pérdida de material en la PV, horquilla de caballo verificable y casillas atacadas alrededor del rey. Muestra la jugada correcta y la continuación. Son explicaciones básicas, no un entrenador estratégico.
+[`explainMove(position, move, bestLine)`](src/explanations/explain.ts) generates local, evidence-based text: mate in N, material loss in the PV, a verifiable knight fork and attacked squares around the king. It shows the correct move and the continuation. These are basic explanations, not a strategic coach.
 
-El mismo módulo exporta `ExplanationProvider` y `explainWithProvider`. Puedes implementar un proveedor opcional que reciba FEN, jugada y PV verificados y una API key propia, pasada explícitamente en cada llamada. No se incluye UI de LLM ni se guarda/transmite ninguna clave; el análisis completo funciona gratis. Cualquier integración debe ser optativa, considerar el CORS del proveedor y no alterar las evaluaciones del motor.
+The same module exports `ExplanationProvider` and `explainWithProvider`. You can implement an optional provider that receives the verified FEN, move and PV plus your own API key, passed explicitly on each call. No LLM UI is included and no key is stored or transmitted; the full analysis works for free. Any integration must be opt-in, consider the provider's CORS and must not alter the engine evaluations.
 
-## Verificación
+## Verification
 
 ```bash
 npm run lint
@@ -118,49 +124,50 @@ npx playwright install chromium firefox
 npm run test:e2e
 ```
 
-- Unitarios: probabilidades, perspectivas, mates, umbrales, libro y transposiciones, sacrificios, PGN y errores/importación de API.
-- Integración: **Stockfish WASM real en Node**, tres PV legales, búsqueda restringida, mate del loco, triple repetición y cancelación. Usa el mismo binario npm que el navegador.
-- Ejemplos: `examples/scholars-mate.pgn` y `examples/opera.pgn`. `verify:examples` guarda informes auditables en `verification/*.json` y comprueba coherencia, mates finales y límites de las métricas. Profundidad 12 por defecto para un chequeo rápido; para 16 usa `VERIFY_DEPTH=16 npm run verify:examples` en bash, o `$env:VERIFY_DEPTH='16'; npm run verify:examples` en PowerShell.
-- E2E Chromium/Firefox: Worker WASM real, caché IndexedDB tras recarga, navegación, gráfica, errores, cancelación, importación por API/fragmento con respuestas deterministas, y capturas móvil/escritorio en `test-results/`. Se ejecutan sobre el build de producción, no sobre mocks del motor.
+- Unit: probabilities, perspectives, mates, thresholds, book and transpositions, sacrifices, PGN, API import/errors and the English/Spanish string tables. Vitest pins English (`tests/setup.ts`) so assertions do not depend on the host locale.
+- Integration: **real Stockfish WASM in Node**, three legal PVs, restricted search, fool's mate, threefold repetition and cancellation. It uses the same npm binary as the browser.
+- Examples: `examples/scholars-mate.pgn` and `examples/opera.pgn`. `verify:examples` writes auditable reports to `verification/*.json` and checks consistency, final mates and metric bounds. Depth 12 by default for a quick check; for 16 use `VERIFY_DEPTH=16 npm run verify:examples` in bash, or `$env:VERIFY_DEPTH='16'; npm run verify:examples` in PowerShell.
+- E2E Chromium/Firefox: real WASM Worker, IndexedDB cache after reload, navigation, chart, errors, cancellation, API/fragment import with deterministic responses, the language switch (English ↔ Spanish keeping the analysis), and mobile/desktop screenshots in `test-results/`. They run against the production build, not engine mocks. The main suite runs with a Spanish browser locale and the language test with an English one.
 
-Estado verificado el 2026-12-06: **27 tests unitarios/integración y 22 E2E pasan, sin omisiones**. Ambas extensiones se instalan de verdad en perfiles aislados y completan botón → importación → análisis automático → navegación SPA. Chrome configura la URL mediante su página de opciones; Firefox utiliza su API `browser.storage` desde el contexto real de la extensión, instalada temporalmente mediante RDP (el mismo protocolo de desarrollo que usa web-ext). Playwright no controla sus páginas internas `moz-extension://`, por eso esa preparación se hace mediante RDP, solo en el perfil de pruebas. El paquete Firefox valida con `npx --yes web-ext lint --source-dir dist/extension/firefox --no-input` sin errores (la versión 1.1 genera 11 advertencias estáticas por las plantillas HTML escapadas y el cargador de Stockfish, documentadas en DECISIONS.md). Las pruebas también cubren subpromoción, variantes locales, bookmarklet, hosting bajo subcarpeta, carga diferida de ECO, caché sin libro descargado, errores de red y cancelación de descargas. Se inspeccionaron capturas del análisis terminado en escritorio y móvil. Decisiones y resultados en [`DECISIONS.md`](DECISIONS.md).
+Verified state on 2026-12-11: **31 unit/integration tests and 24 E2E tests pass, with no skips**. Both extensions are really installed in isolated profiles and complete button → import → automatic analysis → SPA navigation. Chrome configures the URL through its options page; Firefox uses its `browser.storage` API from the real extension context, installed temporarily through RDP (the same development protocol web-ext uses). Playwright does not drive Firefox's internal `moz-extension://` pages, so that setup is done through RDP, only in the test profile. The Firefox package validates with `npx --yes web-ext lint --source-dir dist/extension/firefox --no-input` with no errors (static-analysis warnings for the escaped HTML templates and the Stockfish loader are documented in DECISIONS.md). Tests also cover underpromotion, local variations, the bookmarklet, hosting under a subfolder, lazy ECO loading, cache without the book downloaded, network errors and download cancellation. Decisions and results are in [`DECISIONS.md`](DECISIONS.md).
 
 ## GitHub Pages
 
-1. Sube este repositorio completo (incluye código y licencia) a GitHub.
-2. En **Settings → Pages → Build and deployment**, elige **GitHub Actions**.
-3. El workflow [`pages.yml`](.github/workflows/pages.yml) verifica lint/tests, construye y publica `dist/` al hacer push a `main` o `master`, o manualmente. El repo puede llamarse como quieras: Vite usa `base: './'` y el Worker/fragmentos respetan subcarpetas.
-4. Si prefieres usar la web publicada desde la extensión, configura esa URL en opciones. Por defecto utiliza su app incluida. El bookmarklet generado en la web publicada ya apunta al destino correcto.
+1. Push this whole repository (code and license included) to GitHub.
+2. In **Settings → Pages → Build and deployment**, choose **GitHub Actions**.
+3. The [`pages.yml`](.github/workflows/pages.yml) workflow runs lint/tests, builds and publishes `dist/` on every push to `main` or `master`, or manually. The repository can have any name: Vite uses `base: './'` and the Worker/chunks respect subfolders.
+4. If you prefer the extension to use the published site, set that URL in its options. By default it uses its bundled app. The bookmarklet generated on the published site already points to the right place.
 
-No se ha creado un repositorio remoto ni publicado ningún sitio. Para otros hosts sirve `dist/` por HTTPS con MIME correctos para `.js` y `.wasm`. No requiere redirecciones SPA porque el enrutado de importación usa fragmentos.
+For other hosts, serve `dist/` over HTTPS with correct MIME types for `.js` and `.wasm`. No SPA redirects are needed because import routing uses URL fragments.
 
-## Límites conocidos
+## Known limits
 
-- Solo ajedrez estándar y una partida PGN por entrada; máximo 500 KB y 1.000 plies. Se rechazan jugadas después de un estado terminal.
-- El cálculo profundo puede consumir batería y tardar, especialmente en móvil. No hay búsqueda en paralelo ni límites artificiales de tiempo que simulen haber alcanzado la profundidad. Si una búsqueda excede 180 segundos se notifica y se puede reintentar a menor profundidad. En mate el motor puede completar antes del nivel solicitado; se muestra la profundidad real por posición.
-- Las etiquetas especiales son heurísticas conservadoras. La precisión y el modelo win% no dependen de Elo, ritmo o reloj. No coinciden exactamente con plataformas comerciales.
-- Sin tablebases Syzygy, sin variantes Chess960, sin entrenamiento personalizado, sin análisis de variantes manuales y sin proveedor LLM conectado por defecto.
-- La API pública puede demorar la publicación, limitar peticiones o no incluir partidas privadas/en curso. Consultar archivos muy antiguos por enlace sin mes puede tardar. La extensión utiliza jugadas visibles validadas o la exportación oficial Compartir → PGN; la API queda como alternativa. Si Chess.com cambia ambas interfaces, habrá que copiar el PGN manualmente.
-- No se ha firmado ni distribuido la extensión en tiendas ni realizado un despliegue remoto. Las pruebas de interfaz usan respuestas de API deterministas para no depender de datos mutables.
+- Standard chess only and one PGN game per input; 500 KB and 1,000 plies maximum. Moves after a terminal state are rejected.
+- Deep calculation can drain battery and take time, especially on mobile. There is no parallel search and no artificial time limits pretending a depth was reached. If a search exceeds 180 seconds the user is notified and can retry at a lower depth. With mate the engine may finish before the requested depth; the real depth is shown per position.
+- Special labels are conservative heuristics. Accuracy and the win% model do not depend on Elo, time control or clock. They do not match commercial platforms exactly.
+- No Syzygy tablebases, no Chess960, no personalized training, no saved variation tree (the variation is linear and not persisted) and no LLM provider connected by default.
+- The public API may delay publication, rate-limit requests or omit private/ongoing games. Looking up very old archives by link without a month can be slow. The extension uses validated visible moves or the official Share → PGN export; the API is the fallback. If Chess.com changes both interfaces, the PGN has to be copied manually.
+- The extension has not been signed or distributed in stores. Interface tests use deterministic API responses so they do not depend on mutable data.
 
-## Estructura y licencias
+## Structure and licenses
 
 ```text
-src/engine/          UCI, Worker navegador y transporte Node
-src/classification/ umbrales, reglas, sacrificios, aperturas y precisión
-src/chess/          validación PGN/FEN y líneas SAN
-src/chesscom/       API pública, enlaces y bookmarklet
-src/analysis/       orquestación y caché IndexedDB
-src/explanations/   reglas locales y punto de extensión LLM
-src/ui/             tablero, gráfica, DOM y estilos
-extension/          MV3 Chrome/Firefox y opciones
-tests/              unitarios, integración y E2E
-examples/           dos PGN de demostración
-verification/       informes reales de Stockfish
+src/engine/          UCI, browser Worker and Node transport
+src/classification/  thresholds, rules, sacrifices, openings and accuracy
+src/chess/           PGN/FEN validation and SAN lines
+src/chesscom/        public API, links and bookmarklet
+src/analysis/        orchestration and IndexedDB cache
+src/explanations/    local rules and LLM extension point
+src/ui/              board, chart, DOM and styles
+src/i18n.ts          English/Spanish interface strings
+extension/           Chrome/Firefox/Safari MV3, options and _locales
+tests/               unit, integration and E2E
+examples/            two demo PGNs
+verification/        real Stockfish reports
 ```
 
-Este proyecto se distribuye bajo **GPL-3.0-or-later**, ver [`LICENSE`](LICENSE). **Stockfish es GPL v3** y Chessground GPL-3.0-or-later. La licencia del motor se copia a `dist/engine/COPYING.txt` y su versión queda en `manifest.json`. La base de aperturas es CC0 y su licencia también se incluye en el build. Si redistribuyes binarios, conserva avisos y proporciona el código fuente correspondiente y las instrucciones de compilación según GPL. El código de la app debe acompañar tu distribución con la misma licencia.
+This project is distributed under **GPL-3.0-or-later**, see [`LICENSE`](LICENSE). **Stockfish is GPL v3** and Chessground GPL-3.0-or-later. The engine license is copied to `dist/engine/COPYING.txt` and its version is recorded in `manifest.json`. The opening database is CC0 and its license is also included in the build. If you redistribute binaries, keep the notices and provide the corresponding source code and build instructions as required by the GPL. The app's code must accompany your distribution under the same license.
 
-Fuentes y avisos: [Stockfish.js v19.0.1, código y build](https://github.com/nmrugg/stockfish.js/tree/v19.0.1), [Stockfish](https://github.com/official-stockfish/Stockfish), [Chessground](https://github.com/lichess-org/chessground), [chess.js (BSD-2-Clause)](https://github.com/jhlywa/chess.js), [idb (ISC)](https://github.com/jakearchibald/idb). Ver [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Sources and notices: [Stockfish.js v19.0.1, code and build](https://github.com/nmrugg/stockfish.js/tree/v19.0.1), [Stockfish](https://github.com/official-stockfish/Stockfish), [Chessground](https://github.com/lichess-org/chessground), [chess.js (BSD-2-Clause)](https://github.com/jhlywa/chess.js), [idb (ISC)](https://github.com/jakearchibald/idb). See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-Referencia de importación: [API pública y política de herramientas independientes de chess.com](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it). Referencia MV3: [background en Firefox y Chrome (MDN)](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/background).
+Import reference: [chess.com public API and independent tools policy](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it). MV3 reference: [background in Firefox and Chrome (MDN)](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/background).

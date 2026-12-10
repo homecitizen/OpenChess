@@ -38,8 +38,8 @@ describe('background MV3 Chrome y Firefox', () => {
       const send = (payload: unknown, sender = { tab: { url: 'https://www.chess.com/game/live/123' } }) => new Promise(resolve => listener({ type: 'OPEN_ANALYSIS', payload }, sender, resolve));
       expect(await send({ url: 'https://www.chess.com/game/live/123', user: 'test', month: '2026-12' })).toEqual({ ok: true });
       expect(create).toHaveBeenCalledWith({ url: 'https://example.com/chess/#url=https%3A%2F%2Fwww.chess.com%2Fgame%2Flive%2F123&user=test&month=2026-12' });
-      expect(await send({ url: 'https://evil.test/game/live/123' })).toEqual({ error: 'Enlace no válido' });
-      expect(await send({ url: 'https://www.chess.com/game/live/123' }, { tab: { url: 'https://evil.test/' } })).toEqual({ error: 'Origen no admitido' });
+      expect(await send({ url: 'https://evil.test/game/live/123' })).toEqual({ error: 'Invalid link' });
+      expect(await send({ url: 'https://www.chess.com/game/live/123' }, { tab: { url: 'https://evil.test/' } })).toEqual({ error: 'Origin not allowed' });
       api.storage.local.get.mockResolvedValue({ appUrl: '' });
       expect(await send({ pgn: '1. e4 e5 *' })).toEqual({ ok: true });
       expect(create).toHaveBeenLastCalledWith({ url: 'chrome-extension://test/app/index.html#pgn=1.+e4+e5+*' });

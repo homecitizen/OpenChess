@@ -1,21 +1,22 @@
 const api = globalThis.browser ?? chrome;
+const msg = (key, fallback) => { try { return api.i18n?.getMessage(key) || fallback; } catch { return fallback; } };
 function safeTarget(value) {
   const url = new URL(value);
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) throw new Error('Configura una URL HTTPS o localhost.');
-  if (url.username || url.password) throw new Error('La URL no debe contener credenciales.');
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) throw new Error(msg('errorUrlScheme', 'Use an HTTPS or localhost URL.'));
+  if (url.username || url.password) throw new Error(msg('errorUrlCredentials', 'The URL must not contain credentials.'));
   url.hash = ''; url.search = ''; return url;
 }
 async function openAnalysis(message, sender) {
-  if (!sender.tab?.url || !/^https:\/\/(?:www\.)?chess\.com\//.test(sender.tab.url)) return { error: 'Origen no admitido' };
+  if (!sender.tab?.url || !/^https:\/\/(?:www\.)?chess\.com\//.test(sender.tab.url)) return { error: msg('errorOrigin', 'Origin not allowed') };
   const payload = message.payload;
-  if (!payload) return { error: 'Partida no válida' };
+  if (!payload) return { error: msg('errorGame', 'Invalid game') };
   const pgn = typeof payload.pgn === 'string' && payload.pgn.length <= 100000 ? payload.pgn.trim() : '';
   let url;
   if (payload.url) {
     url = new URL(payload.url);
-    if (url.protocol !== 'https:' || url.username || url.password || !['chess.com', 'www.chess.com'].includes(url.hostname) || !/^\/game\/(live|daily)\/\d+$/.test(url.pathname)) return { error: 'Enlace no válido' };
+    if (url.protocol !== 'https:' || url.username || url.password || !['chess.com', 'www.chess.com'].includes(url.hostname) || !/^\/game\/(live|daily)\/\d+$/.test(url.pathname)) return { error: msg('errorLink', 'Invalid link') };
   }
-  if (!url && !pgn) return { error: 'No se pudieron leer las jugadas de esta partida' };
+  if (!url && !pgn) return { error: msg('errorNoMoves', 'Could not read the moves of this game') };
   const { appUrl } = await api.storage.local.get('appUrl');
   const target = appUrl ? safeTarget(appUrl) : new URL(api.runtime.getURL('app/index.html'));
   const params = new URLSearchParams();

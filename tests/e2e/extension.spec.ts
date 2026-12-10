@@ -43,7 +43,7 @@ test('extensión MV3: opciones, botón único, importación automática y SPA', 
     if (info.project.name === 'chromium') {
       const options = await context.newPage(); await options.goto(optionsUrl);
       await options.locator('#app-url').fill('http://127.0.0.1:4173/'); await options.locator('button').click();
-      await expect(options.locator('#status')).toContainText('Guardado');
+      await expect(options.locator('#status')).toContainText(/Saved|Guardado/);
     }
     const pgn = await readFile('examples/scholars-mate.pgn', 'utf8');
     await context.route('https://api.chess.com/pub/player/test/games/**', route => route.fulfill({ json: route.request().url().endsWith('archives') ? { archives: ['https://api.chess.com/pub/player/test/games/2026/12'] } : { games: [{ url: 'https://www.chess.com/game/live/123', pgn, rules: 'chess', time_class: 'rapid', end_time: 1796515200, white: { username: 'test', result: 'win' }, black: { username: 'other', result: 'checkmated' } }] } }));
@@ -53,7 +53,7 @@ test('extensión MV3: opciones, botón único, importación automática y SPA', 
     await chess.evaluate(() => { for (let i = 0; i < 10; i++) document.body.append(document.createElement('span')); });
     await expect(chess.locator('#openchess-analyze')).toHaveCount(1);
     const pending = context.waitForEvent('page'); await chess.locator('#openchess-analyze').click(); const app = await pending;
-    await expect(app.locator('#status')).toContainText('Análisis completo', { timeout: 120000 });
+    await expect(app.locator('#status')).toContainText(/Analysis complete|Análisis completo/, { timeout: 120000 });
     await expect(app.locator('#summary')).toBeVisible();
     await chess.evaluate(() => history.pushState({}, '', '/member/test'));
     await expect(chess.locator('#openchess-analyze')).toHaveCount(0);
@@ -61,7 +61,7 @@ test('extensión MV3: opciones, botón único, importación automática y SPA', 
     if (info.project.name === 'chromium') {
       const settings = await context.newPage(); await settings.goto(optionsUrl);
       await settings.locator('#app-url').fill(''); await settings.locator('button').click();
-      await expect(settings.locator('#status')).toContainText('incluido');
+      await expect(settings.locator('#status')).toContainText(/included|incluido/);
     } else {
       await addons!.evaluate(firefoxConsole!, "browser.storage.local.remove('appUrl')");
     }
@@ -79,7 +79,7 @@ test('extensión MV3: opciones, botón único, importación automática y SPA', 
     if (info.project.name === 'chromium') {
       const embedded = await embeddedPending!;
       await expect(embedded).toHaveURL(/chrome-extension:\/\/[^/]+\/app\/index.html/);
-      await expect(embedded.locator('#status')).toContainText('Análisis completo', { timeout: 120000 });
+      await expect(embedded.locator('#status')).toContainText(/Analysis complete|Análisis completo/, { timeout: 120000 });
       await expect(embedded.locator('#summary')).toBeVisible();
     } else {
       // Firefox privileged extension pages are observed through RDP, like its options.
@@ -90,16 +90,16 @@ test('extensión MV3: opciones, botón único, importación automática y SPA', 
         const result = await addons!.evaluate(appConsole, 'JSON.stringify({status:document.querySelector("#status")?.textContent,error:document.querySelector("#error")?.textContent})');
         state = JSON.parse(String(result.result));
         return state.error ? `ERROR ${state.error}` : state.status;
-      }, { timeout: 120000 }).toMatch(/Análisis completo|ERROR/);
+      }, { timeout: 120000 }).toMatch(/Analysis complete|Análisis completo|ERROR/);
       expect(state!.error).toBe('');
-      expect(state!.status).toContain('Análisis completo');
+      expect(state!.status).toMatch(/Analysis complete|Análisis completo/);
     }
     // A just-finished game may not exist in PubAPI and the current move list may
     // be incomplete. Exercise the official Share → PGN UI with API blocked.
     if (info.project.name === 'chromium') {
       const settings = await context.newPage(); await settings.goto(optionsUrl);
       await settings.locator('#app-url').fill('http://127.0.0.1:4173/'); await settings.locator('button').click();
-      await expect(settings.locator('#status')).toContainText('Guardado');
+      await expect(settings.locator('#status')).toContainText(/Saved|Guardado/);
     } else {
       await addons!.evaluate(firefoxConsole!, "browser.storage.local.set({appUrl:'http://127.0.0.1:4173/'})");
       await expect.poll(async () => (await addons!.evaluate(firefoxConsole!, "browser.storage.local.get('appUrl').then(s=>globalThis.__shareAppUrl=s.appUrl);globalThis.__shareAppUrl")).result).toBe('http://127.0.0.1:4173/');
@@ -113,7 +113,7 @@ test('extensión MV3: opciones, botón único, importación automática y SPA', 
     const sharedPending = context.waitForEvent('page');
     await chess.locator('#openchess-analyze').click();
     const sharedApp = await sharedPending;
-    await expect(sharedApp.locator('#status')).toContainText('Análisis completo', { timeout: 120000 });
+    await expect(sharedApp.locator('#status')).toContainText(/Analysis complete|Análisis completo/, { timeout: 120000 });
     await expect(sharedApp.locator('#pgn')).toHaveValue(/\[Link "https:\/\/www.chess.com\/game\/124"\]/);
     await expect(chess.locator('#share-dialog')).toBeHidden();
     await expect(sharedApp.locator('#summary')).toBeVisible();

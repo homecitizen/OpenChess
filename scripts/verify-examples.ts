@@ -2,6 +2,8 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { createNodeEngine } from '../src/engine/node';
 import { parseGame } from '../src/chess/game';
 import { analyzeGame } from '../src/analysis/analyze';
+import { setLanguage } from '../src/i18n';
+setLanguage('en');
 const depth = Number(process.env.VERIFY_DEPTH ?? 12);
 await mkdir('verification', { recursive: true });
 for (const name of ['scholars-mate', 'opera']) {
@@ -15,6 +17,6 @@ for (const name of ['scholars-mate', 'opera']) {
     if (name === 'scholars-mate' && !['blunder', 'mistake'].includes(analysis.moves[5].category)) throw new Error('Nf6 debe permitir el mate del pastor');
     const report = { engine: 'stockfish-19.0.1-lite-single', depth, players: analysis.players, moves: analysis.moves.map(m => ({ ply: m.ply, san: m.san, category: m.category, loss: Number(m.loss.toFixed(3)), best: analysis.positions[m.ply - 1].bestMove, score: m.playedLine.score, reason: m.reason })) };
     await writeFile(`verification/${name}.json`, JSON.stringify(report, null, 2));
-    console.log(`${name}: OK, ${analysis.moves.length} jugadas. Precisión B=${analysis.players.w.accuracy?.toFixed(1)} N=${analysis.players.b.accuracy?.toFixed(1)}`);
+    console.log(`${name}: OK, ${analysis.moves.length} moves. Accuracy W=${analysis.players.w.accuracy?.toFixed(1)} B=${analysis.players.b.accuracy?.toFixed(1)}`);
   } finally { engine.dispose(); }
 }

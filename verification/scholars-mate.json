@@ -68,7 +68,7 @@
         "type": "cp",
         "value": -28
       },
-      "reason": "Había una continuación más precisa."
+      "reason": "There was a more precise continuation."
     },
     {
       "ply": 4,
@@ -104,7 +104,7 @@
         "type": "mate",
         "value": 1
       },
-      "reason": "La jugada cambia mucho las posibilidades de ganar."
+      "reason": "The move greatly changes the winning chances."
     },
     {
       "ply": 7,
@@ -116,7 +116,7 @@
         "type": "mate",
         "value": 1
       },
-      "reason": "Única continuación claramente superior que conserva o cambia el resultado."
+      "reason": "The only clearly superior continuation, keeping or changing the result."
     }
   ]
 }

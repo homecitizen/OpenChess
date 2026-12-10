@@ -17,6 +17,7 @@ export function gameAccuracy(moves: { accuracy: number; ply: number }[], whiteWi
     return clamp(Math.sqrt(values.reduce((sum, n) => sum + (n - mean) ** 2, 0) / values.length), 0.5, 12);
   });
   const weighted = moves.reduce((sum, move, i) => sum + move.accuracy * weights[i], 0) / weights.reduce((a, b) => a + b, 0);
-  const harmonic = moves.some(move => move.accuracy === 0) ? 0 : moves.length / moves.reduce((sum, move) => sum + 1 / move.accuracy, 0);
+  // Floor at 1 like Lichess so a single 0% move does not zero the whole game.
+  const harmonic = moves.length / moves.reduce((sum, move) => sum + 1 / Math.max(1, move.accuracy), 0);
   return clamp((weighted + harmonic) / 2, 0, 100);
 }

@@ -1,5 +1,8 @@
 globalThis.startOpenChess = () => {
   const api = globalThis.browser ?? chrome;
+  const label = '♞  Analyze free';
+  const msg = (key, fallback) => { try { return api.i18n?.getMessage(key) || fallback; } catch { return fallback; } };
+  const buttonText = () => msg('analyzeButton', label);
   let button;
   let lastUrl = '';
   function update() {
@@ -10,9 +13,9 @@ globalThis.startOpenChess = () => {
     lastUrl = location.href;
     if (!button?.isConnected) {
       button = document.createElement('button'); button.id = 'openchess-analyze';
-      button.type = 'button'; button.textContent = '♞  Analizar gratis';
-      button.title = 'Abrir esta partida en OpenChess (herramienta independiente)';
-      button.setAttribute('aria-label', 'Analizar gratis con OpenChess');
+      button.type = 'button'; button.textContent = buttonText();
+      button.title = msg('analyzeButtonTitle', 'Open this game in OpenChess (independent tool)');
+      button.setAttribute('aria-label', msg('analyzeButtonLabel', 'Analyze free with OpenChess'));
       Object.assign(button.style, { position: 'fixed', bottom: '24px', right: '24px', zIndex: '2147483000', padding: '13px 20px', borderRadius: '9px', border: '1px solid #72956a', background: '#b9ec91', color: '#1e321c', font: 'bold 14px system-ui,sans-serif', boxShadow: '0 4px 24px #0005', cursor: 'pointer' });
       button.addEventListener('click', async () => {
         if (!globalThis.OpenChessContext.finished(document, location.href)) return;
@@ -20,13 +23,13 @@ globalThis.startOpenChess = () => {
         const clicked = button;
         clicked.disabled = true;
         try {
-          clicked.textContent = 'Leyendo partida…';
+          clicked.textContent = msg('readingGame', 'Reading game…');
           const payload = await globalThis.OpenChessContext.exportContext(document, href);
           if (!payload || location.href !== href || !globalThis.OpenChessContext.finished(document, href)) throw new Error('Partida cambiada');
           const response = await api.runtime.sendMessage({ type: 'OPEN_ANALYSIS', payload });
-          if (response?.error) { clicked.textContent = response.error; setTimeout(() => { if (clicked.isConnected) clicked.textContent = '♞  Analizar gratis'; }, 6000); }
-          else clicked.textContent = '♞  Analizar gratis';
-        } catch { clicked.textContent = 'Recarga la página para usar OpenChess'; }
+          if (response?.error) { clicked.textContent = response.error; setTimeout(() => { if (clicked.isConnected) clicked.textContent = buttonText(); }, 6000); }
+          else clicked.textContent = buttonText();
+        } catch { clicked.textContent = msg('reloadPage', 'Reload the page to use OpenChess'); }
         finally { clicked.disabled = false; }
       });
       document.body.append(button);

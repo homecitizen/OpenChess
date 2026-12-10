@@ -23,11 +23,11 @@
         "brilliant": 0,
         "great": 0,
         "best": 4,
-        "excellent": 4,
+        "excellent": 5,
         "good": 1,
         "book": 2,
         "inaccuracy": 2,
-        "mistake": 3,
+        "mistake": 2,
         "miss": 0,
         "blunder": 0
       }
@@ -104,7 +104,7 @@
         "type": "cp",
         "value": 106
       },
-      "reason": "Había una continuación más precisa."
+      "reason": "There was a more precise continuation."
     },
     {
       "ply": 7,
@@ -128,7 +128,7 @@
         "type": "cp",
         "value": 115
       },
-      "reason": "Prácticamente tan fuerte como la mejor jugada."
+      "reason": "Practically as strong as the best move."
     },
     {
       "ply": 9,
@@ -140,7 +140,7 @@
         "type": "cp",
         "value": 142
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "Stockfish’s first choice at this depth."
     },
     {
       "ply": 10,
@@ -152,7 +152,7 @@
         "type": "cp",
         "value": 148
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "Stockfish’s first choice at this depth."
     },
     {
       "ply": 11,
@@ -164,7 +164,7 @@
         "type": "cp",
         "value": 133
       },
-      "reason": "Prácticamente tan fuerte como la mejor jugada."
+      "reason": "Practically as strong as the best move."
     },
     {
       "ply": 12,
@@ -176,7 +176,7 @@
         "type": "cp",
         "value": 272
       },
-      "reason": "La jugada cede una ventaja importante al rival."
+      "reason": "The move gives a significant advantage to the opponent."
     },
     {
       "ply": 13,
@@ -188,7 +188,7 @@
         "type": "cp",
         "value": 252
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "Stockfish’s first choice at this depth."
     },
     {
       "ply": 14,
@@ -200,7 +200,7 @@
         "type": "cp",
         "value": 295
       },
-      "reason": "Prácticamente tan fuerte como la mejor jugada."
+      "reason": "Practically as strong as the best move."
     },
     {
       "ply": 15,
@@ -212,7 +212,7 @@
         "type": "cp",
         "value": 215
       },
-      "reason": "Había una continuación más precisa."
+      "reason": "There was a more precise continuation."
     },
     {
       "ply": 16,
@@ -224,7 +224,7 @@
         "type": "cp",
         "value": 260
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "Stockfish’s first choice at this depth."
     },
     {
       "ply": 17,
@@ -236,7 +236,7 @@
         "type": "cp",
         "value": 231
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "Stockfish’s first choice at this depth."
     },
     {
       "ply": 18,
@@ -248,7 +248,7 @@
         "type": "cp",
         "value": 447
       },
-      "reason": "La jugada cede una ventaja importante al rival."
+      "reason": "The move gives a significant advantage to the opponent."
     },
     {
       "ply": 19,
@@ -260,19 +260,19 @@
         "type": "cp",
         "value": 427
       },
-      "reason": "Única continuación claramente superior que conserva o cambia el resultado."
+      "reason": "The only clearly superior continuation, keeping or changing the result."
     },
     {
       "ply": 20,
       "san": "cxb5",
-      "category": "mistake",
+      "category": "inaccuracy",
       "loss": 9.248,
       "best": "e7b4",
       "score": {
         "type": "cp",
         "value": 652
       },
-      "reason": "La jugada cede una ventaja importante al rival."
+      "reason": "There was a more precise continuation."
     },
     {
       "ply": 21,
@@ -284,7 +284,7 @@
         "type": "cp",
         "value": 626
       },
-      "reason": "Única continuación claramente superior que conserva o cambia el resultado."
+      "reason": "The only clearly superior continuation, keeping or changing the result."
     },
     {
       "ply": 22,
@@ -296,7 +296,7 @@
         "type": "cp",
         "value": 706
       },
-      "reason": "Prácticamente tan fuerte como la mejor jugada."
+      "reason": "Practically as strong as the best move."
     },
     {
       "ply": 23,
@@ -308,7 +308,7 @@
         "type": "cp",
         "value": 684
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "Stockfish’s first choice at this depth."
     },
     {
       "ply": 24,
@@ -320,7 +320,7 @@
         "type": "cp",
         "value": 748
       },
-      "reason": "Prácticamente tan fuerte como la mejor jugada."
+      "reason": "Practically as strong as the best move."
     },
     {
       "ply": 25,
@@ -332,7 +332,7 @@
         "type": "cp",
         "value": 688
       },
-      "reason": "Sacrificio real aceptado en la línea del motor, con compensación suficiente."
+      "reason": "A real sacrifice accepted in the engine line, with enough compensation."
     },
     {
       "ply": 26,
@@ -344,7 +344,7 @@
         "type": "cp",
         "value": 714
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "Stockfish’s first choice at this depth."
     },
     {
       "ply": 27,
@@ -356,19 +356,19 @@
         "type": "cp",
         "value": 776
       },
-      "reason": "Única continuación claramente superior que conserva o cambia el resultado."
+      "reason": "The only clearly superior continuation, keeping or changing the result."
     },
     {
       "ply": 28,
       "san": "Qe6",
-      "category": "inaccuracy",
+      "category": "good",
       "loss": 3.676,
       "best": "e7d6",
       "score": {
         "type": "cp",
         "value": 1144
       },
-      "reason": "Había una continuación más precisa."
+      "reason": "Keeps most of the position’s chances."
     },
     {
       "ply": 29,
@@ -380,19 +380,19 @@
         "type": "cp",
         "value": 1169
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "Stockfish’s first choice at this depth."
     },
     {
       "ply": 30,
       "san": "Nxd7",
-      "category": "good",
+      "category": "excellent",
       "loss": 1.357,
       "best": "e6d7",
       "score": {
         "type": "mate",
         "value": 2
       },
-      "reason": "Mantiene la mayor parte de las posibilidades de la posición."
+      "reason": "Practically as strong as the best move."
     },
     {
       "ply": 31,
@@ -404,7 +404,7 @@
         "type": "mate",
         "value": 2
       },
-      "reason": "Sacrificio real aceptado en la línea del motor, con compensación suficiente."
+      "reason": "A real sacrifice accepted in the engine line, with enough compensation."
     },
     {
       "ply": 32,
@@ -416,7 +416,7 @@
         "type": "mate",
         "value": 1
       },
-      "reason": "Primera elección de Stockfish a esta profundidad."
+      "reason": "Stockfish’s first choice at this depth."
     },
     {
       "ply": 33,
@@ -428,7 +428,7 @@
         "type": "mate",
         "value": 1
       },
-      "reason": "Única continuación claramente superior que conserva o cambia el resultado."
+      "reason": "The only clearly superior continuation, keeping or changing the result."
     }
   ]
 }
