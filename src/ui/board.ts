@@ -36,7 +36,10 @@ export class ReviewBoard {
       check: chess.isCheck(), lastMove: lastMove ? [lastMove.slice(0, 2) as Key, lastMove.slice(2, 4) as Key] : [],
       movable: { color: chess.turn() === 'w' ? 'white' : 'black', dests },
     });
-    this.api.setAutoShapes(showArrow && best ? [{ orig: best.slice(0, 2) as Square, dest: best.slice(2, 4) as Square, brush: 'green' }] : []);
+    this.showBest(showArrow ? best : undefined);
+  }
+  showBest(best?: string) {
+    this.api.setAutoShapes(best ? [{ orig: best.slice(0, 2) as Square, dest: best.slice(2, 4) as Square, brush: 'green' }] : []);
   }
   flip() { this.flipped = !this.flipped; this.api.toggleOrientation(); }
 }

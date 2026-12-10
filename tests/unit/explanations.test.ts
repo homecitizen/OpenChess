@@ -7,7 +7,7 @@ describe('explicaciones basadas en evidencia y adaptador optativo', () => {
     const game = parseGame('1. f3 e5 2. g4 Qh4# 0-1');
     const best: EngineLine = { rank: 1, depth: 16, score: { type: 'mate', value: -1 }, moves: ['d8h4'] };
     const result = explainMove(game.positions[3].fen, 'd8h4', best);
-    expect(result.idea).toContain('mate en 1');
+    expect(result.idea).toContain('mate in 1');
     expect(result.best).toBe('Qh4#');
     expect(result.tags).toContain('mate');
   });

@@ -21,7 +21,7 @@ test('analiza con WASM real, navega, muestra líneas y recupera IndexedDB', asyn
   await expect(page.locator('#engine-lines .engine-line')).toHaveCount(3);
   await expect(page.locator('#move-list .move-classification')).toHaveCount(7);
   await page.locator('#move-list [data-ply="6"]').click();
-  await expect(page.locator('#move-detail')).toContainText('Blunder');
+  await expect(page.locator('#move-detail')).toContainText(/blunder/i);
   await expect(page.locator('#move-detail')).toContainText('Nf6');
   await expect(page.locator('#board-grade')).toHaveAttribute('aria-label', 'Nf6: Blunder');
   const markerBefore = await page.locator('#board-grade').getAttribute('style');
@@ -165,7 +165,13 @@ test('tablero interactivo: jugada de partida, variante local y promoción elegib
   await expect(page.locator('#position-label')).toContainText('e4');
   await square(2, 6); await square(2, 4); // c7–c5 explores instead of e7–e5
   await expect(page.locator('#variation')).toBeVisible();
-  await expect(page.locator('#eval-label')).toHaveText('—');
+  await expect(page.locator('#eval-label')).toHaveText(/^[+−]/, { timeout: 30000 });
+  await expect(page.locator('#engine-lines .engine-line')).toHaveCount(3);
+  await expect(page.locator('#variation-line')).toHaveText('1… c5');
+  await square(6, 0); await square(5, 2); // Nf3 inside the variation
+  await expect(page.locator('#variation-line')).toHaveText('1… c5 2. Nf3');
+  await page.locator('body').press('ArrowLeft');
+  await expect(page.locator('#variation-line')).toHaveText('1… c5');
   await page.locator('#reset-variation').click();
   await expect(page.locator('#variation')).toBeHidden();
   await page.locator('#pgn').fill('[SetUp "1"]\n[FEN "7k/P7/8/8/8/8/6PP/6K1 w - - 0 1"]\n\n1. a8=Q+ *');
@@ -212,4 +218,33 @@ test('bookmarklet abre la app con el contexto visible y sin endpoint privado', a
   expect(target.origin + target.pathname).toBe('https://example.test/chess-analyzer/');
   expect(new URLSearchParams(target.hash.slice(1)).get('user')).toBe('test');
   expect(context.pages().length).toBe(1);
+});
+
+test.describe('English interface', () => {
+  test.use({ locale: 'en-US' });
+  test('follows the browser language and switches to Spanish keeping the analysis', async ({ page }) => {
+    const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page.getByRole('button', { name: 'Scholar’s mate', exact: true }).click();
+    await page.locator('#depth').selectOption('8');
+    await page.getByRole('button', { name: 'Analyze game', exact: true }).click();
+    await expect(page.locator('#status')).toContainText('Analysis complete');
+    await expect(page.locator('#summary')).toContainText('Accuracy');
+    await page.getByRole('tab', { name: 'Moves', exact: true }).click();
+    await page.locator('#move-list [data-ply="6"]').click();
+    await expect(page.locator('#move-detail')).toContainText('is a blunder');
+    await expect(page.locator('#move-detail')).toContainText('The move greatly changes the winning chances.');
+    await page.getByRole('button', { name: 'ES', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page.locator('#status')).toContainText('Análisis recuperado');
+    await expect(page.locator('#position-label')).toContainText('Nf6');
+    await expect(page.locator('#move-detail')).toContainText('es un blunder');
+    await expect(page.locator('#move-detail')).toContainText('La jugada cambia mucho las posibilidades de ganar.');
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Analizar partida', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Analyze game', exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });

@@ -24,7 +24,8 @@ describe('probabilidades y precisión', () => {
     expect(moveAccuracy(0)).toBeCloseTo(100, 2);
     expect(moveAccuracy(100)).toBe(0);
     expect(gameAccuracy([], [50])).toBeNull();
-    expect(gameAccuracy([{ ply: 1, accuracy: 0 }], [50, 0])).toBe(0);
+    expect(gameAccuracy([{ ply: 1, accuracy: 0 }], [50, 0])).toBeCloseTo(0.5);
+    expect(gameAccuracy([{ ply: 1, accuracy: 0 }, { ply: 3, accuracy: 100 }], [50, 50, 0, 0])).toBeGreaterThan(1);
   });
 });
 describe('clasificación con posiciones legales conocidas', () => {

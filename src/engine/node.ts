@@ -9,7 +9,7 @@ import type { Transport } from './types';
 export function createNodeEngine(): UciEngine {
   const bin = resolve('node_modules/stockfish/bin');
   const file = readdirSync(bin).find(name => /lite-single\.js$/.test(name));
-  if (!file) throw new Error('Stockfish no está instalado.');
+  if (!file) throw new Error('Stockfish is not installed (run npm ci).');
   const child = spawn(process.execPath, [resolve(bin, file)], { stdio: ['pipe', 'pipe', 'pipe'] });
   const reader = createInterface({ input: child.stdout });
   let stderr = '';
@@ -18,7 +18,7 @@ export function createNodeEngine(): UciEngine {
     send: command => { child.stdin.write(`${command}\n`); },
     onLine: listener => { reader.on('line', listener); return () => reader.off('line', listener); },
     onError: listener => {
-      const exit = (code: number | null) => listener(new Error(`Stockfish terminó (${code}): ${stderr}`));
+      const exit = (code: number | null) => listener(new Error(`Stockfish exited (${code}): ${stderr}`));
       child.on('error', listener); child.on('exit', exit);
       return () => { child.off('error', listener); child.off('exit', exit); };
     },

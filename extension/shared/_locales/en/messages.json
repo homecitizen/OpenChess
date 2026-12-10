@@ -1,0 +1,80 @@
+{
+  "extName": {
+    "message": "OpenChess · Free analysis"
+  },
+  "extDescription": {
+    "message": "Open finished chess.com games in your OpenChess app. Independent, free and with no engine running on chess.com."
+  },
+  "extDescriptionSafari": {
+    "message": "Analyze finished chess.com games with local Stockfish. Independent project."
+  },
+  "actionTitle": {
+    "message": "Configure OpenChess"
+  },
+  "analyzeButton": {
+    "message": "♞  Analyze free"
+  },
+  "analyzeButtonTitle": {
+    "message": "Open this game in OpenChess (independent tool)"
+  },
+  "analyzeButtonLabel": {
+    "message": "Analyze free with OpenChess"
+  },
+  "readingGame": {
+    "message": "Reading game…"
+  },
+  "reloadPage": {
+    "message": "Reload the page to use OpenChess"
+  },
+  "errorOrigin": {
+    "message": "Origin not allowed"
+  },
+  "errorGame": {
+    "message": "Invalid game"
+  },
+  "errorLink": {
+    "message": "Invalid link"
+  },
+  "errorNoMoves": {
+    "message": "Could not read the moves of this game"
+  },
+  "errorUrlScheme": {
+    "message": "Use an HTTPS or localhost URL."
+  },
+  "errorUrlCredentials": {
+    "message": "The URL must not contain credentials."
+  },
+  "errorUrlInvalid": {
+    "message": "Enter a valid URL."
+  },
+  "optionsTitle": {
+    "message": "OpenChess · Settings"
+  },
+  "optionsHeading": {
+    "message": "Your analysis, one click away"
+  },
+  "optionsIntro": {
+    "message": "OpenChess is included in the extension. When a game ends, “Analyze free” appears. Press it to open the analysis automatically."
+  },
+  "optionsUrlLabel": {
+    "message": "Alternative URL (optional)"
+  },
+  "optionsUrlPlaceholder": {
+    "message": "Empty to use the included app"
+  },
+  "optionsSave": {
+    "message": "Save URL"
+  },
+  "optionsNote": {
+    "message": "Leave the field empty to analyze with no server or hosting. Your credentials are never accessed and no engine runs on chess.com. Only finished games are analyzed."
+  },
+  "optionsDisclaimer": {
+    "message": "Independent tool, not affiliated with or endorsed by chess.com."
+  },
+  "savedIncluded": {
+    "message": "Saved. The OpenChess app included in the extension will open. You can now analyze with one click."
+  },
+  "savedCustom": {
+    "message": "Saved. Open a finished chess.com game and press “Analyze free”."
+  }
+}

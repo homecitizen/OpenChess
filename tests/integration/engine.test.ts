@@ -23,6 +23,19 @@ describe('Stockfish WASM real en Node', () => {
     expect(forced.lines).toHaveLength(1);
     expect(forced.bestMove).toBe('f2f3');
   });
+  it('emite profundidades crecientes y se detiene sin destruir el motor', async () => {
+    const game = parseGame('1. e4 e5 2. Nf3 *');
+    const depths: number[] = [];
+    await engine.stream(game.positions[3], 8, evaluation => { depths.push(evaluation.depth); expect(evaluation.lines).toHaveLength(3); }, new AbortController().signal);
+    expect(depths.at(-1)).toBe(8);
+    expect(depths).toEqual([...depths].sort((a, b) => a - b));
+    const controller = new AbortController(); let updates = 0;
+    await engine.stream(game.positions[3], 60, () => { if (++updates === 3) controller.abort(); }, controller.signal);
+    expect(updates).toBe(3);
+    const after = await engine.evaluate(game.positions[3], 8);
+    expect(after.lines).toHaveLength(3);
+    expect(after.lines[0].score.value).toBeGreaterThan(0);
+  });
   it('analiza mate del loco, perspectiva negra, blunder y mate terminal', async () => {
     const game = parseGame('1. f3 e5 2. g4 Qh4# 0-1');
     const result = await analyzeGame(game, engine, 10);
