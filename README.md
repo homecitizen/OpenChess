@@ -131,14 +131,11 @@ npm run test:e2e
 
 Verified state on 2026-12-11: **31 unit/integration tests and 24 E2E tests pass, with no skips**. Both extensions are really installed in isolated profiles and complete button → import → automatic analysis → SPA navigation. Chrome configures the URL through its options page; Firefox uses its `browser.storage` API from the real extension context, installed temporarily through RDP (the same development protocol web-ext uses). Playwright does not drive Firefox's internal `moz-extension://` pages, so that setup is done through RDP, only in the test profile. The Firefox package validates with `npx --yes web-ext lint --source-dir dist/extension/firefox --no-input` with no errors (static-analysis warnings for the escaped HTML templates and the Stockfish loader are documented in DECISIONS.md). Tests also cover underpromotion, local variations, the bookmarklet, hosting under a subfolder, lazy ECO loading, cache without the book downloaded, network errors and download cancellation. Decisions and results are in [`DECISIONS.md`](DECISIONS.md).
 
-## GitHub Pages
+## Continuous integration and hosting
 
-1. Push this whole repository (code and license included) to GitHub.
-2. In **Settings → Pages → Build and deployment**, choose **GitHub Actions**.
-3. The [`pages.yml`](.github/workflows/pages.yml) workflow runs lint/tests, builds and publishes `dist/` on every push to `main` or `master`, or manually. The repository can have any name: Vite uses `base: './'` and the Worker/chunks respect subfolders.
-4. If you prefer the extension to use the published site, set that URL in its options. By default it uses its bundled app. The bookmarklet generated on the published site already points to the right place.
+The [`verify.yml`](.github/workflows/verify.yml) workflow runs lint, unit/integration tests, the build, the example verification and the E2E suite on every push to `main` or `master`, on pull requests, or manually. Reports and screenshots are uploaded as a workflow artifact.
 
-For other hosts, serve `dist/` over HTTPS with correct MIME types for `.js` and `.wasm`. No SPA redirects are needed because import routing uses URL fragments.
+The app is not published anywhere by default. To host it, serve `dist/` over HTTPS (for example with GitHub Pages or any static host) with correct MIME types for `.js` and `.wasm`. The site can live under any subfolder: Vite uses `base: './'` and the Worker/chunks respect subfolders. No SPA redirects are needed because import routing uses URL fragments. If you want the extension to use a hosted copy instead of its bundled app, set that URL in its options; the bookmarklet generated on a hosted copy already points to it.
 
 ## Known limits
 
