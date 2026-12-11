@@ -43,6 +43,10 @@ describe('background MV3 Chrome y Firefox', () => {
       api.storage.local.get.mockResolvedValue({ appUrl: '' });
       expect(await send({ pgn: '1. e4 e5 *' })).toEqual({ ok: true });
       expect(create).toHaveBeenLastCalledWith({ url: 'chrome-extension://test/app/index.html#pgn=1.+e4+e5+*' });
+      expect(await send({ pgn: '1. e4 e5 *', orientation: 'black' })).toEqual({ ok: true });
+      expect(create).toHaveBeenLastCalledWith({ url: 'chrome-extension://test/app/index.html#pgn=1.+e4+e5+*&orientation=black' });
+      expect(await send({ pgn: '1. e4 e5 *', orientation: 'evil' })).toEqual({ ok: true });
+      expect(create).toHaveBeenLastCalledWith({ url: 'chrome-extension://test/app/index.html#pgn=1.+e4+e5+*' });
     });
   }
 });

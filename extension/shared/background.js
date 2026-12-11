@@ -24,6 +24,7 @@ async function openAnalysis(message, sender) {
   else params.set('url', url.href);
   if (typeof payload.user === 'string' && /^[a-zA-Z0-9_-]{2,50}$/.test(payload.user)) params.set('user', payload.user);
   if (typeof payload.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(payload.month)) params.set('month', payload.month);
+  if (payload.orientation === 'white' || payload.orientation === 'black') params.set('orientation', payload.orientation);
   target.hash = params.toString();
   await api.tabs.create({ url: target.href }); return { ok: true };
 }

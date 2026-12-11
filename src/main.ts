@@ -97,9 +97,28 @@ function setBusy(value: boolean) {
   $('#progress-panel').hidden = !value;
   if (!value) { active = undefined; importing = false; }
 }
-function loadPgn(pgn: string) {
+const ME_KEY = 'openchess-me';
+/** The user's own chess.com name, remembered so their side is always shown at the bottom. */
+function rememberedPlayer(): string | undefined { try { return localStorage.getItem(ME_KEY) ?? undefined; } catch { return undefined; } }
+function rememberPlayer(name?: string) {
+  if (!name || !/^[a-zA-Z0-9_-]{2,50}$/.test(name.trim())) return;
+  try { localStorage.setItem(ME_KEY, name.trim()); } catch { /* storage may be blocked */ }
+}
+function setOrientation(bottom: 'w' | 'b') {
+  if (flipped === (bottom === 'b')) return;
+  flipped = bottom === 'b'; board.flip();
+}
+/** Bottom side: an explicit hint (the chess.com board orientation), else the remembered player, else White. */
+function bottomColor(source: Game, hint?: 'w' | 'b'): 'w' | 'b' {
+  if (hint) return hint;
+  const me = rememberedPlayer()?.toLowerCase();
+  if (me && known(source.headers.Black)?.toLowerCase() === me) return 'b';
+  return 'w';
+}
+function loadPgn(pgn: string, bottom?: 'w' | 'b') {
   const parsed = parseGame(pgn);
   $<HTMLTextAreaElement>('#pgn').value = pgn; game = parsed; analysis = undefined; selected = 0; variation = undefined;
+  setOrientation(bottomColor(parsed, bottom));
   render(); status(t('status.loaded', { white: playerName(game, 'w'), black: playerName(game, 'b'), count: game.moves.length })); showError();
 }
 /** PGN uses "?" for unknown tag values; show a localized fallback instead. */
@@ -359,6 +378,7 @@ $('#games').onclick = event => {
 };
 $('#load-user').onclick = () => importTask(async signal => {
   const user = $<HTMLInputElement>('#username').value;
+  rememberPlayer(user);
   let month = $<HTMLInputElement>('#month').value;
   if (!month) { const archives = await fetchArchives(user, signal); const latest = archives.at(-1); if (!latest) throw new Error(t('error.noPublicGames')); month = latest.split('/').slice(-2).join('-'); $<HTMLInputElement>('#month').value = month; }
   displayGames(await fetchMonth(user, month, signal)); status(t('status.chooseGame'));
@@ -369,22 +389,25 @@ $('#load-link').onclick = () => importTask(async signal => {
 async function initialImport() {
   try {
     const payload = readImport(location.hash);
-    if (payload.pgn) { loadPgn(payload.pgn); await analyze(); }
+    // chess.com shows the signed-in player at the bottom: keep that orientation and remember who they are.
+    const hint = payload.orientation === 'black' ? 'b' : payload.orientation === 'white' ? 'w' : undefined;
+    const learn = () => { if (hint && game) rememberPlayer(known(game.headers[hint === 'w' ? 'White' : 'Black'])); };
+    if (payload.pgn) { loadPgn(payload.pgn, hint); learn(); await analyze(); }
     else if (payload.url) {
       setTab('link'); $<HTMLInputElement>('#game-url').value = payload.url; $<HTMLInputElement>('#link-user').value = payload.user ?? ''; $<HTMLInputElement>('#link-month').value = payload.month ?? '';
-      if (payload.user) { await importTask(async signal => { const result = await fetchGameByLink(payload.url!, payload.user!, payload.month, signal, message => { $('#progress-text').textContent = message; }); loadPgn(result.pgn); }); if (game) await analyze(); }
+      if (payload.user) { await importTask(async signal => { const result = await fetchGameByLink(payload.url!, payload.user!, payload.month, signal, message => { $('#progress-text').textContent = message; }); loadPgn(result.pgn, hint); learn(); }); if (game) await analyze(); }
       else status(t('status.linkReceived'));
     }
   } catch (error) { showError((error as Error).message); }
   finally { if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
 }
 const RESTORE_KEY = 'openchess-restore';
-interface RestoreState { pgn: string; depth: number; selected: number; loaded: boolean; analyzed: boolean }
+interface RestoreState { pgn: string; depth: number; selected: number; loaded: boolean; analyzed: boolean; flipped?: boolean }
 document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach(button => button.onclick = () => {
   const next = button.dataset.lang as Lang;
   if (next === language()) return;
   // The page is rebuilt in the new language; keep the current game and position across the reload.
-  const state: RestoreState = { pgn: $<HTMLTextAreaElement>('#pgn').value, depth: analysis?.depth ?? Number($<HTMLSelectElement>('#depth').value), selected, loaded: !!game, analyzed: !!analysis };
+  const state: RestoreState = { pgn: $<HTMLTextAreaElement>('#pgn').value, depth: analysis?.depth ?? Number($<HTMLSelectElement>('#depth').value), selected, loaded: !!game, analyzed: !!analysis, flipped };
   try { sessionStorage.setItem(RESTORE_KEY, JSON.stringify(state)); } catch { /* storage may be blocked */ }
   saveLanguage(next); location.reload();
 });
@@ -395,7 +418,7 @@ async function restoreAfterLanguageChange() {
   $<HTMLTextAreaElement>('#pgn').value = state.pgn;
   if ([8, 12, 16, 20, 24].includes(state.depth)) $<HTMLSelectElement>('#depth').value = String(state.depth);
   if (!state.loaded) return;
-  try { loadPgn(state.pgn); } catch { return; }
+  try { loadPgn(state.pgn, state.flipped === undefined ? undefined : state.flipped ? 'b' : 'w'); } catch { return; }
   if (!state.analyzed) return;
   try {
     const cached = await readCache(await cacheKey(game!.pgn, state.depth));
@@ -404,5 +427,6 @@ async function restoreAfterLanguageChange() {
     if (state.selected > 0) navigate(state.selected);
   } catch { /* IndexedDB unavailable: the game stays loaded and can be analyzed again */ }
 }
+$<HTMLInputElement>('#username').value = rememberedPlayer() ?? '';
 render(); void (location.hash ? initialImport() : restoreAfterLanguageChange());
 window.addEventListener('hashchange', () => { if (!active && location.hash) void initialImport(); });

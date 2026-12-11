@@ -248,3 +248,26 @@ test.describe('English interface', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test('el jugador propio aparece siempre abajo y se recuerda', async ({ page }) => {
+  const pgn = '[Event "Live Chess"]\n[White "Alice"]\n[Black "Rrrfffc"]\n[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0';
+  // The extension reports chess.com's board orientation: Black at the bottom.
+  await page.goto(`/#${new URLSearchParams({ pgn, orientation: 'black' }).toString()}`);
+  await expect(page.locator('#bottom-player')).toHaveText('Rrrfffc');
+  await expect(page.locator('#top-player')).toHaveText('Alice');
+  await page.locator('#cancel').click();
+  // Later games are oriented from the remembered player, even when pasted by hand.
+  await page.goto('/');
+  await expect(page.locator('#username')).toHaveValue('Rrrfffc');
+  await page.locator('#pgn').fill(pgn.replace('Alice', 'Bob'));
+  await page.locator('#depth').selectOption('8');
+  await page.locator('#analyze').click();
+  await expect(page.locator('#status')).toContainText('Análisis completo');
+  await expect(page.locator('#bottom-player')).toHaveText('Rrrfffc');
+  await expect(page.locator('#bottom-accuracy')).toHaveText(/%$/);
+  // A game the remembered player plays with White keeps White at the bottom.
+  await page.goto('/');
+  await page.locator('#pgn').fill(pgn.replace('[White "Alice"]\n[Black "Rrrfffc"]', '[White "Rrrfffc"]\n[Black "Alice"]'));
+  await page.locator('#analyze').click();
+  await expect(page.locator('#bottom-player')).toHaveText('Rrrfffc');
+});

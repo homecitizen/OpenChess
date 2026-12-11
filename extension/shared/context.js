@@ -26,7 +26,10 @@ globalThis.OpenChessContext = {
     const month = date && /^\d{4}-(0[1-9]|1[0-2])/.test(date) ? date.slice(0, 7) : undefined;
     const pgn = this.renderedPgn(doc);
     if (!game && !pgn) return;
-    return { url: game?.url, user: users[0], month, pgn };
+    // chess.com draws the signed-in player's games from their side: a flipped board means they play Black.
+    const board = doc.querySelector('wc-chess-board, chess-board');
+    const orientation = board ? (board.classList.contains('flipped') ? 'black' : 'white') : undefined;
+    return { url: game?.url, user: users[0], month, pgn, orientation };
   },
   exportedPgn(doc, href) {
     if (!this.Chess) return;

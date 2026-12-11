@@ -1,5 +1,11 @@
 # Decisions
 
+## Your side at the bottom · extension 1.3.1 · 2026-12-11
+
+- The user's own side is shown at the bottom, as chess.com does. The extension reads the orientation of chess.com's board element (`flipped` means Black at the bottom; chess.com always draws the signed-in player's games from their side) and passes `orientation` in the URL fragment; the background only forwards `white`/`black`.
+- The app uses that hint for the imported game and remembers the bottom player's name in `localStorage` (`openchess-me`), as it does with the username searched in the User tab (also used to prefill that field). Without a hint, a game whose Black player matches the remembered name is shown flipped. The first visible member link is not used as identity, because it may be the opponent.
+- The manual flip button is unchanged and does not overwrite the remembered player. The orientation survives a language switch.
+
 ## English/Spanish interface · extension 1.3.0 · 2026-12-11
 
 - The interface is bilingual. English is the reference language and Spanish is a second table in `src/i18n.ts`, typed as `Record<MessageKey, string>` so a missing Spanish key fails `tsc`. No i18n library was added: a flat table with `{placeholder}` interpolation is enough and keeps the bundle small.

@@ -27,6 +27,8 @@ describe('importación chess.com', () => {
   });
   it('importa por fragmento sin tratar contenido como HTML', () => {
     expect(readImport('#pgn=1.+e4+e5+*&user=test').pgn).toBe('1. e4 e5 *');
+    expect(readImport('#pgn=1.+e4+*&orientation=black').orientation).toBe('black');
+    expect(readImport('#pgn=1.+e4+*&orientation=sideways').orientation).toBeUndefined();
     expect(makeBookmarklet('https://example.org/chess/')).toContain('https://example.org/chess/');
   });
 });
