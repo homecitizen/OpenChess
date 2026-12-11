@@ -1,10 +1,12 @@
 import { t } from '../i18n';
-export interface ImportPayload { url?: string; user?: string; month?: string; pgn?: string }
+export interface ImportPayload { url?: string; user?: string; month?: string; pgn?: string; orientation?: 'white' | 'black' }
 export function readImport(hash: string): ImportPayload {
   if (hash.length > 700000) throw new Error(t('import.hashTooLong'));
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   const payload: ImportPayload = {};
   for (const key of ['url', 'user', 'month', 'pgn'] as const) { const value = params.get(key); if (value) payload[key] = value; }
+  const orientation = params.get('orientation');
+  if (orientation === 'white' || orientation === 'black') payload.orientation = orientation;
   return payload;
 }
 export function makeBookmarklet(appUrl: string, notOnChessCom = t('bookmarklet.openGame')): string {
