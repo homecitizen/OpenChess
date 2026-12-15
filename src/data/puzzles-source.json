@@ -1,0 +1,59 @@
+{
+  "source": "https://database.lichess.org/lichess_db_puzzle.csv.zst",
+  "license": "CC0-1.0",
+  "lastModified": "Tue, 01 Dec 2026 20:55:29 GMT",
+  "rowsRead": 900000,
+  "selected": 3166,
+  "criteria": {
+    "maxRatingDeviation": 85,
+    "minPopularity": 85,
+    "minPlays": 300,
+    "bands": [
+      [
+        400,
+        1000
+      ],
+      [
+        1000,
+        1400
+      ],
+      [
+        1400,
+        1800
+      ],
+      [
+        1800,
+        2200
+      ],
+      [
+        2200,
+        3000
+      ]
+    ],
+    "perThemeAndBand": 24
+  },
+  "missing": {
+    "mateIn1": [
+      0,
+      0,
+      0,
+      0,
+      23
+    ],
+    "backRankMate": [
+      0,
+      0,
+      0,
+      0,
+      14
+    ],
+    "smotheredMate": [
+      0,
+      0,
+      0,
+      13,
+      24
+    ]
+  },
+  "format": "[PuzzleId, FEN before the opponent move, UCI moves (first is the opponent move), Rating, themes]"
+}

@@ -1,6 +1,6 @@
-import { Chess, type PieceSymbol } from 'chess.js';
+import { Chess, type Color, type PieceSymbol } from 'chess.js';
 import { numberedLine, parseGame, sanLine, uci, type Game } from './chess/game';
-import type { Analysis } from './analysis/analyze';
+import type { Analysis, AnalyzedMove } from './analysis/analyze';
 import { cacheKey, readCache, writeCache, clearCache } from './analysis/cache';
 import { loadAnalyzer } from './analysis/load';
 import { createBrowserEngine } from './engine/browser';
@@ -18,13 +18,22 @@ import opera from '../examples/opera.pgn?raw';
 import scholars from '../examples/scholars-mate.pgn?raw';
 import { explainMove } from './explanations/explain';
 import { LANGS, language, saveLanguage, t, type Lang } from './i18n';
+import { annotatedPgn } from './training/pgn';
+import { formatClock, formatSpent, inTimeTrouble, moveTimes, parseTimeControl, readClocks, type MoveTime } from './training/clock';
+import { PHASES, gamePhases, phaseAccuracy } from './training/phases';
+import { extractPuzzles, pickThemed, puzzleStats, schedule, themePuzzle, trainingQueue, updateRating, TRAINABLE, type PuzzleRow, type TrainingPuzzle } from './training/puzzles';
+import { buildRecord, keyMoments, myColor, progressStats, recommendations, recommendedThemes, THEMES, type GameRecord, type Theme } from './training/insights';
+import { addPuzzles, allPuzzles, allRecords, clearTraining, savePuzzle, saveRecord } from './training/store';
+import { Trainer, renderHub, renderProgress } from './training/ui';
+import '@fontsource-variable/inter';
 import './ui/style.css';
+import { BOARDS, PIECE_SETS, applyAppearance, loadAllPieceSets, readAppearance, type Board, type PieceSet } from './ui/appearance';
 
 document.documentElement.lang = language();
 document.title = t('meta.title');
 document.querySelector('meta[name="description"]')?.setAttribute('content', t('meta.description'));
 $('#app').innerHTML = `
-<header class="topbar"><a class="brand" href="./" aria-label="${t('brand.home')}"><span class="brand-mark">♞</span>open<span>chess</span></a><div class="header-actions"><span class="top-note"><span class="live-dot"></span>${t('top.note')}</span><div class="lang-switch" role="group" aria-label="${t('header.language')}">${LANGS.map(l => `<button data-lang="${l}" aria-pressed="${l === language()}" lang="${l}">${l.toUpperCase()}</button>`).join('')}</div><button id="import-toggle" class="quiet" aria-expanded="true">${t('header.import')}</button><button id="help-toggle" class="quiet">${t('header.help')}</button></div></header>
+<header class="topbar"><a class="brand" href="./" aria-label="${t('brand.home')}"><span class="brand-mark">♞</span>open<span>chess</span></a><div class="header-actions"><span class="top-note"><span class="live-dot"></span>${t('top.note')}</span><div class="lang-switch" role="group" aria-label="${t('header.language')}">${LANGS.map(l => `<button data-lang="${l}" aria-pressed="${l === language()}" lang="${l}">${l.toUpperCase()}</button>`).join('')}</div><button id="train-toggle" class="quiet nav-pill" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 6.1 6.4.5-4.9 4.2 1.5 6.3L12 15.8 6.4 19.1l1.5-6.3L3 8.6l6.4-.5z"/></svg>${t('header.train')}</button><button id="appearance-toggle" class="quiet icon-only" aria-haspopup="dialog" title="${t('header.appearance')}" aria-label="${t('header.appearance')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.8-1.7H16a5 5 0 005-5c0-4-4-7.2-9-7.2zM6.5 12.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/></svg></button><button id="import-toggle" class="quiet" aria-expanded="true">${t('header.import')}</button><button id="help-toggle" class="quiet">${t('header.help')}</button></div></header>
 <main class="workspace">
   <section class="board-column" aria-label="${t('board.region')}">
     <div class="player-strip top-player"><div class="avatar black-avatar">♚</div><div class="player-name"><strong id="top-player">${t('side.black')}</strong><span id="top-rating">${t('side.black')}</span></div><span id="top-accuracy" class="player-accuracy" title="${t('accuracy')}">—</span></div>
@@ -50,11 +59,16 @@ $('#app').innerHTML = `
       <section class="chart-panel"><div id="chart">${renderChart(undefined, 0)}</div><span id="chart-info" class="sr-only">${t('chart.whiteAdvantage')}</span></section>
       <section id="summary" class="summary-panel" role="tabpanel" aria-labelledby="tab-summary" hidden></section>
       <div id="variation" class="variation" hidden><span class="variation-tag">${t('variation.tag')}</span><span id="variation-line"></span><button id="reset-variation" class="quiet">${t('variation.back')}</button></div>
+      <section id="training" class="training-panel" aria-label="${t('train.region')}" hidden><div class="tabs" role="tablist" aria-label="${t('train.region')}"><button role="tab" id="tab-puzzles" data-train="puzzles" aria-selected="true" aria-controls="puzzle-view">${t('train.puzzles')}</button><button role="tab" id="tab-progress" data-train="progress" aria-selected="false" aria-controls="progress-view">${t('train.progress')}</button></div><div id="puzzle-view" class="puzzle-view" role="tabpanel" aria-labelledby="tab-puzzles"></div><div id="progress-view" class="progress-view" role="tabpanel" aria-labelledby="tab-progress" hidden></div></section>
       <div id="review-content" role="tabpanel" aria-labelledby="tab-moves" hidden><div id="game-title" class="game-title"></div><div id="move-detail" class="move-detail"></div><div class="review-actions"><button id="review-best" class="secondary">${t('review.best')}</button><button id="review-next" class="primary">${t('review.next')}</button></div><details class="engine-disclosure" open><summary>${t('review.engineLines')}</summary><div id="engine-lines" class="engine-lines"></div></details><div id="move-list" class="move-list" aria-label="${t('review.moveList')}"></div></div>
     </div>
     <div class="navigation"><button id="flip" class="icon-button" title="${t('nav.flip')}" aria-label="${t('nav.flip')}">⇅</button><button id="first" class="icon-button" title="${t('nav.firstTitle')}" aria-label="${t('nav.first')}">⏮</button><button id="prev" class="icon-button" title="${t('nav.prevTitle')}" aria-label="${t('nav.prev')}">◀</button><span id="position-label">${t('nav.initial')}</span><button id="next" class="icon-button" title="${t('nav.nextTitle')}" aria-label="${t('nav.next')}">▶</button><button id="last" class="icon-button" title="${t('nav.lastTitle')}" aria-label="${t('nav.last')}">⏭</button><button id="arrow" class="icon-button active" aria-pressed="true" title="${t('nav.arrow')}" aria-label="${t('nav.arrow')}">↗</button></div>
   </aside>
 </main>
+<dialog id="appearance-dialog" class="appearance-dialog" aria-labelledby="appearance-title"><form method="dialog"><div class="dialog-head"><h2 id="appearance-title">${t('appearance.title')}</h2><button class="quiet" value="close" aria-label="${t('appearance.close')}">✕</button></div>
+<h3>${t('appearance.board')}</h3><div class="swatches" role="radiogroup" aria-label="${t('appearance.board')}">${(Object.keys(BOARDS) as Board[]).map(b => `<button type="button" role="radio" data-board="${b}" aria-label="${t(`board.${b}`)}" title="${t(`board.${b}`)}" style="--l:${BOARDS[b][0]};--d:${BOARDS[b][1]}"><span></span>${t(`board.${b}`)}</button>`).join('')}</div>
+<h3>${t('appearance.pieces')}</h3><div class="piece-sets" role="radiogroup" aria-label="${t('appearance.pieces')}">${PIECE_SETS.map(set => `<button type="button" role="radio" data-pieces="${set}" aria-label="${set}"><span class="piece-preview pieces-${set}"><span class="cg-wrap"><piece class="king white"></piece><piece class="knight black"></piece><piece class="queen white"></piece></span></span><small>${set}</small></button>`).join('')}</div>
+<label class="switch"><input type="checkbox" id="sound-toggle"/><span>${t('appearance.sound')}</span></label><p class="field-note">${t('appearance.credit')}</p></form></dialog>
 <dialog id="promotion-dialog"><h2>${t('promotion.title')}</h2><div class="promotion-options">${(['q', 'r', 'b', 'n'] as const).map((p, i) => `<button data-piece="${p}" aria-label="${t(`promotion.${p}`)}">${['♕', '♖', '♗', '♘'][i]}</button>`).join('')}</div><button id="promotion-cancel" class="quiet">${t('progress.cancel')}</button></dialog>`;
 
 let game: Game | undefined; let analysis: Analysis | undefined; let selected = 0;
@@ -67,6 +81,7 @@ let variationMoves: string[] = []; let liveEval: Evaluation | undefined; let liv
 let explorer: Promise<UciEngine> | undefined; let live: { controller: AbortController; done: Promise<void> } | undefined;
 
 const board = new ReviewBoard($('#board'), token => {
+  if (trainingView) { if (trainer.active) trainer.move(token); else refreshBoard(); return; }
   if (!game) { board.set(new Chess().fen()); return; }
   if (!variation && game.positions[selected + 1]?.moves.at(-1) === token) { navigate(selected + 1); return; }
   playVariation(token);
@@ -77,6 +92,19 @@ const board = new ReviewBoard($('#board'), token => {
 }));
 document.querySelectorAll<HTMLButtonElement>('[data-piece]').forEach(button => button.onclick = () => $<HTMLDialogElement>('#promotion-dialog').close(button.dataset.piece));
 $('#promotion-cancel').onclick = () => $<HTMLDialogElement>('#promotion-dialog').close('cancel');
+let appearance = readAppearance();
+function syncAppearanceDialog() {
+  document.querySelectorAll<HTMLElement>('[data-board]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.board === appearance.board)));
+  document.querySelectorAll<HTMLElement>('[data-pieces]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pieces === appearance.pieces)));
+  $<HTMLInputElement>('#sound-toggle').checked = appearance.sound;
+}
+async function updateAppearance(change: Partial<typeof appearance>) { appearance = { ...appearance, ...change }; syncAppearanceDialog(); await applyAppearance(appearance); }
+document.querySelectorAll<HTMLElement>('[data-board]').forEach(b => b.onclick = () => void updateAppearance({ board: b.dataset.board as Board }));
+document.querySelectorAll<HTMLElement>('[data-pieces]').forEach(b => b.onclick = () => void updateAppearance({ pieces: b.dataset.pieces as PieceSet }));
+$<HTMLInputElement>('#sound-toggle').onchange = event => void updateAppearance({ sound: (event.target as HTMLInputElement).checked });
+$('#appearance-toggle').onclick = () => { syncAppearanceDialog(); void loadAllPieceSets().catch(() => undefined); $<HTMLDialogElement>('#appearance-dialog').showModal(); };
+$<HTMLDialogElement>('#appearance-dialog').addEventListener('click', event => { if (event.target === event.currentTarget) $<HTMLDialogElement>('#appearance-dialog').close(); });
+void applyAppearance(appearance, false);
 
 function showError(message?: string) { $('#error').hidden = !message; $('#error').textContent = message ?? ''; }
 function status(message?: string) { $('#status').hidden = !message; $('#status').textContent = message ?? ''; }
@@ -104,6 +132,22 @@ function rememberPlayer(name?: string) {
   if (!name || !/^[a-zA-Z0-9_-]{2,50}$/.test(name.trim())) return;
   try { localStorage.setItem(ME_KEY, name.trim()); } catch { /* storage may be blocked */ }
 }
+const NAMES_KEY = 'openchess-names';
+/** Every name the user plays under (chess.com, Lichess…): the remembered player plus any extra names. */
+function myNames(): string[] {
+  let extra: string[] = [];
+  try { extra = (localStorage.getItem(NAMES_KEY) ?? '').split(',').map(n => n.trim()).filter(Boolean); } catch { /* storage may be blocked */ }
+  const me = rememberedPlayer();
+  return [...new Set([...(me ? [me] : []), ...extra])];
+}
+function saveNames(value: string) {
+  const names = [...new Set(value.split(',').map(n => n.trim()).filter(n => /^[a-zA-Z0-9_-]{2,50}$/.test(n)))];
+  try {
+    if (names[0]) localStorage.setItem(ME_KEY, names[0]); else localStorage.removeItem(ME_KEY);
+    localStorage.setItem(NAMES_KEY, names.slice(1).join(','));
+  } catch { /* storage may be blocked */ }
+  $<HTMLInputElement>('#username').value = names[0] ?? '';
+}
 function setOrientation(bottom: 'w' | 'b') {
   if (flipped === (bottom === 'b')) return;
   flipped = bottom === 'b'; board.flip();
@@ -111,12 +155,11 @@ function setOrientation(bottom: 'w' | 'b') {
 /** Bottom side: an explicit hint (the chess.com board orientation), else the remembered player, else White. */
 function bottomColor(source: Game, hint?: 'w' | 'b'): 'w' | 'b' {
   if (hint) return hint;
-  const me = rememberedPlayer()?.toLowerCase();
-  if (me && known(source.headers.Black)?.toLowerCase() === me) return 'b';
-  return 'w';
+  return myColor(source.headers, myNames()) ?? 'w';
 }
 function loadPgn(pgn: string, bottom?: 'w' | 'b') {
   const parsed = parseGame(pgn);
+  if (trainingView) exitTraining(false);
   $<HTMLTextAreaElement>('#pgn').value = pgn; game = parsed; analysis = undefined; selected = 0; variation = undefined;
   setOrientation(bottomColor(parsed, bottom));
   render(); status(t('status.loaded', { white: playerName(game, 'w'), black: playerName(game, 'b'), count: game.moves.length })); showError();
@@ -253,8 +296,12 @@ function renderDetail() {
     // Re-derived on render so the text follows the current language, including cached analyses.
     const explanation = explainMove(analysis.game.moves[selected - 1].before, move.uci, bestLine, { grade: move, played: move.playedLine });
     const showBest = !['best', 'brilliant', 'great', 'book'].includes(move.category) && bestLine.moves.length > 0;
-    $('#move-detail').innerHTML = coach(`<div class="detail-heading">${badge(move.category)}<strong>${esc(game!.moves[selected - 1].san)} <span style="color:${c.color}">${phrase(move.category)}</span></strong>${evalPill(after.lines[0].score, after.terminal)}</div><p>${esc(explanation.text)}</p><p class="idea">${esc(explanation.idea)}</p>`)
-      + (showBest ? `<div class="best-choice">${badge('best')}<div><strong>${esc(t('detail.wasBest', { move: sanLine(analysis.game.moves[selected - 1].before, [bestLine.moves[0]], 1) }))}</strong><span>${esc(numberedLine(analysis.game.moves[selected - 1].before, bestLine.moves, 6))} · ${t('detail.loss', { loss: move.loss.toFixed(1) })}</span></div>${evalPill(bestLine.score)}</div>` : '');
+    const time = timesFor(analysis)[selected - 1]; const control = parseTimeControl(analysis.game.headers.TimeControl);
+    const timeLine = time?.remaining === undefined ? '' : `<p class="idea move-time">${esc(time.spent === undefined ? t('detail.timeLeft', { left: formatClock(time.remaining) }) : t('detail.time', { spent: formatSpent(time.spent), left: formatClock(time.remaining) }))}${inTimeTrouble(time.remaining, control) ? ` · <strong>${t('detail.timeTrouble')}</strong>` : ''}</p>`;
+    const retry = TRAINABLE.includes(move.category) && bestLine.moves.length > 0 ? `<button id="retry-move" class="secondary full retry">${t('detail.retry')}</button>` : '';
+    $('#move-detail').innerHTML = coach(`<div class="detail-heading">${badge(move.category)}<strong>${esc(game!.moves[selected - 1].san)} <span style="color:${c.color}">${phrase(move.category)}</span></strong>${evalPill(after.lines[0].score, after.terminal)}</div><p>${esc(explanation.text)}</p><p class="idea">${esc(explanation.idea)}</p>${timeLine}`)
+      + (showBest ? `<div class="best-choice">${badge('best')}<div><strong>${esc(t('detail.wasBest', { move: sanLine(analysis.game.moves[selected - 1].before, [bestLine.moves[0]], 1) }))}</strong><span>${esc(numberedLine(analysis.game.moves[selected - 1].before, bestLine.moves, 6))} · ${t('detail.loss', { loss: move.loss.toFixed(1) })}</span></div>${evalPill(bestLine.score)}</div>` : '') + retry;
+    document.querySelector('#retry-move')?.addEventListener('click', () => startRetry(selected));
   } else $('#move-detail').innerHTML = coach(`<div class="detail-heading"><strong>${t('detail.startTitle')}</strong></div><p>${t('detail.startText')}</p>`);
   const evaluation = analysis.positions[selected];
   $('#engine-lines').innerHTML = engineLines(evaluation, evaluation.terminal ? (evaluation.terminal === 'mate' ? t('checkmate') : t('draw')) : t('lines.depth', { depth: evaluation.depth, count: evaluation.lines.length }));
@@ -269,9 +316,35 @@ function resultText(): string {
 function renderSummary() {
   if (!analysis) return;
   const { players } = analysis;
-  $('#summary').innerHTML = `${coach(`<p>${resultText()}</p>`)}<div class="summary-table"><div class="summary-row summary-head"><span>${t('summary.players')}</span><strong>${esc(playerName(analysis.game, 'w'))}</strong><span></span><strong>${esc(playerName(analysis.game, 'b'))}</strong></div><div class="summary-row summary-accuracy"><span>${t('accuracy')}</span><b class="accuracy-box white">${players.w.accuracy?.toFixed(1) ?? '—'}</b><span></span><b class="accuracy-box black">${players.b.accuracy?.toFixed(1) ?? '—'}</b></div><hr/>${CATEGORIES.map(c => `<div class="summary-row" data-category="${c}" style="--grade:${CATEGORY[c].color}"><span class="category-label">${CATEGORY[c].label}</span><strong>${players.w.counts[c]}</strong>${badge(c)}<strong>${players.b.counts[c]}</strong></div>`).join('')}</div><button id="start-review" class="primary full big">${t('summary.start')}</button><button id="export-analysis" class="quiet full">${t('summary.export')}</button>`;
+  const phases = gamePhases(analysis); const phaseRows = { w: phaseAccuracy(analysis, 'w', phases), b: phaseAccuracy(analysis, 'b', phases) };
+  const mine = myColor(analysis.game.headers, myNames());
+  const moments = keyMoments(analysis, mine);
+  const practice = (mine ? [mine] : ['w', 'b'] as Color[]).reduce((n, c) => n + extractPuzzles(analysis!, c).length, 0);
+  const phaseHtml = PHASES.map(p => `<div class="summary-row phase-row"><span class="category-label">${t(`phase.${p}`)}</span><strong>${phaseRows.w[p]?.toFixed(1) ?? '—'}</strong><span></span><strong>${phaseRows.b[p]?.toFixed(1) ?? '—'}</strong></div>`).join('');
+  const momentsHtml = `<section class="key-moments"><h3>${mine ? t('summary.keyMomentsYou') : t('summary.keyMoments')}</h3>${moments.length ? moments.map(m => momentButton(m)).join('') : `<p class="field-note">${t('summary.noErrors')}</p>`}${practice ? `<button id="practice-game" class="secondary full">${t('summary.practice', { count: practice })}</button>` : ''}${mine ? '' : `<p class="field-note">${t('summary.notYou')}</p>`}</section>`;
+  $('#summary').innerHTML = `${coach(`<p>${resultText()}</p>`)}<div class="summary-table"><div class="summary-row summary-head"><span>${t('summary.players')}</span><strong>${esc(playerName(analysis.game, 'w'))}</strong><span></span><strong>${esc(playerName(analysis.game, 'b'))}</strong></div><div class="summary-row summary-accuracy"><span>${t('accuracy')}</span><b class="accuracy-box white">${players.w.accuracy?.toFixed(1) ?? '—'}</b><span></span><b class="accuracy-box black">${players.b.accuracy?.toFixed(1) ?? '—'}</b></div>${phaseHtml}<hr/>${CATEGORIES.map(c => `<div class="summary-row" data-category="${c}" style="--grade:${CATEGORY[c].color}"><span class="category-label">${CATEGORY[c].label}</span><strong>${players.w.counts[c]}</strong>${badge(c)}<strong>${players.b.counts[c]}</strong></div>`).join('')}</div>${momentsHtml}<button id="start-review" class="primary full big">${t('summary.start')}</button><button id="export-pgn" class="quiet full">${t('summary.exportPgn')}</button><button id="export-analysis" class="quiet full">${t('summary.export')}</button>`;
+  $('#summary').querySelectorAll<HTMLElement>('[data-ply]').forEach(button => button.onclick = () => navigate(Number(button.dataset.ply)));
+  document.querySelector('#practice-game')?.addEventListener('click', () => void practiceGame());
+  $('#export-pgn').onclick = () => download('openchess-analysis.pgn', annotatedPgn(analysis!), 'application/x-chess-pgn');
   $('#start-review').onclick = () => navigate(1);
-  $('#export-analysis').onclick = () => { const url = URL.createObjectURL(new Blob([JSON.stringify(analysis, null, 2)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = 'openchess-analysis.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+  $('#export-analysis').onclick = () => download('openchess-analysis.json', JSON.stringify(analysis, null, 2), 'application/json');
+}
+function download(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement('a');
+  a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function moveLabel(move: AnalyzedMove) {
+  const before = analysis!.game.moves[move.ply - 1].before;
+  return `${before.split(' ')[5]}${move.color === 'w' ? '.' : '…'} ${move.san}`;
+}
+function momentButton(move: AnalyzedMove) {
+  return `<button class="moment" data-ply="${move.ply}" style="--grade:${CATEGORY[move.category].color}">${badge(move.category)}<span><strong>${esc(moveLabel(move))}</strong> · ${esc(playerName(analysis!.game, move.color))}</span><span class="moment-loss">${t('detail.loss', { loss: move.loss.toFixed(1) })}</span></button>`;
+}
+const clockCache = new WeakMap<Analysis, MoveTime[]>();
+function timesFor(source: Analysis): MoveTime[] {
+  let times = clockCache.get(source);
+  if (!times) { times = moveTimes(readClocks(source.game.pgn, source.game.moves.length), parseTimeControl(source.game.headers.TimeControl)); clockCache.set(source, times); }
+  return times;
 }
 function setReviewView(view: 'summary' | 'moves') {
   reviewView = view;
@@ -306,6 +379,7 @@ $('#import-toggle').onclick = () => { $('#import-panel').hidden = !$('#import-pa
 $('#arrow').onclick = () => { arrow = !arrow; $('#arrow').classList.toggle('active', arrow); $('#arrow').setAttribute('aria-pressed', String(arrow)); if (variation) renderVariation(); else refreshBoard(); };
 $('#reset-variation').onclick = refreshBoard;
 document.addEventListener('keydown', event => {
+  if (trainingView) return;
   if ((event.target as HTMLElement).closest('input, textarea, select, [role="tab"], [role="button"], dialog, [contenteditable="true"]') || event.altKey || event.ctrlKey || event.metaKey) return;
   const keys: Record<string, number> = { ArrowLeft: selected - 1, ArrowRight: selected + 1, Home: 0, End: game?.moves.length ?? 0 };
   if (event.key === 'ArrowLeft' && variation) { event.preventDefault(); undoVariation(); return; }
@@ -338,7 +412,7 @@ async function analyze() {
     let key: string | undefined; let cached: Analysis | undefined; let cacheAvailable = true;
     try { key = await cacheKey(current.pgn, depth); cached = await readCache(key); } catch { cacheAvailable = false; }
     if (controller.signal.aborted) throw new DOMException(t('analysis.cancelled'), 'AbortError');
-    if (cached) { analysis = cached; selected = 0; render(); status(t('status.fromCache')); return; }
+    if (cached) { analysis = cached; selected = 0; render(); const added = await recordTraining(cached); status(t('status.fromCache') + puzzlesNote(added)); return; }
     $('#progress-text').textContent = t('progress.loadingCore');
     const { analyzeGame } = await loadAnalyzer(controller.signal);
     if (controller.signal.aborted) throw new DOMException(t('analysis.cancelled'), 'AbortError');
@@ -351,7 +425,8 @@ async function analyze() {
     if (controller.signal.aborted) throw new DOMException(t('analysis.cancelled'), 'AbortError');
     analysis = result; selected = 0;
     if (key) { try { await writeCache(key, result); } catch { cacheAvailable = false; } }
-    render(); status(t('status.complete', { count: result.moves.length, depth }) + (cacheAvailable ? t('status.saved') : t('status.notSaved')));
+    render(); const added = await recordTraining(result);
+    status(t('status.complete', { count: result.moves.length, depth }) + (cacheAvailable ? t('status.saved') : t('status.notSaved')) + puzzlesNote(added));
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') status(t('status.analysisCancelled'));
     else showError(error instanceof Error ? error.message : t('error.analysis'));
@@ -370,9 +445,10 @@ async function importTask(work: (signal: AbortSignal) => Promise<void>) {
 }
 function displayGames(games: PublicGame[]) {
   publicGames = games;
-  $('#games').innerHTML = games.length ? `<p class="field-note">${t('games.count', { count: games.length })}</p>${games.map((g, i) => `<button class="game-option" data-game="${i}"><span><strong>${esc(g.white.username)}</strong> vs <strong>${esc(g.black.username)}</strong></span><span>${new Date(g.end_time * 1000).toLocaleDateString(language())} · ${esc(g.time_class)} · ${esc(g.white.result)}</span></button>`).join('')}` : `<p class="field-note">${t('games.none')}</p>`;
+  $('#games').innerHTML = games.length ? `<p class="field-note">${t('games.count', { count: games.length })}</p>${games.length > 1 ? `<button id="analyze-all" class="secondary full">${t('games.analyzeAll', { count: games.length })}</button><p class="field-note">${t('games.analyzeAllNote')}</p>` : ''}${games.map((g, i) => `<button class="game-option" data-game="${i}"><span><strong>${esc(g.white.username)}</strong> vs <strong>${esc(g.black.username)}</strong></span><span>${new Date(g.end_time * 1000).toLocaleDateString(language())} · ${esc(g.time_class)} · ${esc(g.white.result)}</span></button>`).join('')}` : `<p class="field-note">${t('games.none')}</p>`;
 }
 $('#games').onclick = event => {
+  if ((event.target as Element).closest('#analyze-all')) { void analyzeAll(); return; }
   const button = (event.target as Element).closest<HTMLElement>('[data-game]');
   if (button) { try { loadPgn(publicGames[Number(button.dataset.game)].pgn); } catch (error) { showError((error as Error).message); } }
 };
@@ -400,6 +476,209 @@ async function initialImport() {
     }
   } catch (error) { showError((error as Error).message); }
   finally { if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
+}
+// ---- Training: puzzles from the user's own errors, spaced repetition and progress across games ----
+let trainingView: 'puzzles' | 'progress' | undefined; let orientationBeforeTraining: 'w' | 'b' = 'w'; let retryReturn: number | undefined;
+function trainingStrip(puzzle: TrainingPuzzle) {
+  for (const [location, color] of [['bottom', puzzle.color], ['top', puzzle.color === 'w' ? 'b' : 'w']] as const) {
+    const own = color === puzzle.color;
+    $(`#${location}-player`).textContent = puzzle.kind === 'theme' ? (own ? t('trainer.you') : 'Lichess') : color === 'w' ? puzzle.white : puzzle.black;
+    $(`#${location}-rating`).textContent = puzzle.kind === 'theme' && !own ? `(${puzzle.rating})` : ''; $(`#${location}-accuracy`).textContent = '—';
+    const avatar = $(`#${location}-player`).parentElement!.previousElementSibling!;
+    avatar.textContent = color === 'w' ? '♔' : '♚'; avatar.className = `avatar ${color === 'w' ? 'white' : 'black'}-avatar`;
+  }
+}
+const trainer = new Trainer({
+  board, view: $('#puzzle-view'),
+  setup: puzzle => { setOrientation(puzzle.color); trainingStrip(puzzle); setEvalBar(); $('#board-grade').hidden = true; },
+  openGame: puzzle => { retryReturn = undefined; exitTraining(false); void openStoredGame(puzzle.pgn, puzzle.depth, puzzle.ply); },
+  exit: () => { if (retryReturn !== undefined) exitTraining(); else void showHub(); },
+  reply: async (fen, signal) => {
+    // Shares the explorer engine with live variations; a running analysis keeps its own engine.
+    live?.controller.abort(); await live?.done.catch(() => undefined); live = undefined;
+    explorer ??= createBrowserEngine().catch(error => { explorer = undefined; throw error; });
+    const uci = await explorer; if (signal.aborted) return undefined;
+    const legalMoves = new Chess(fen).moves().length; if (!legalMoves) return undefined;
+    return (await uci.evaluate({ initialFen: fen, moves: [], fen, legalMoves }, 12, signal)).bestMove;
+  },
+});
+function puzzlesNote(added?: number) { return added ? t('status.puzzlesAdded', { count: added }) : ''; }
+/** Saves the game summary and the user's errors as puzzles, when one of the user's names plays in it. */
+async function recordTraining(result: Analysis): Promise<number | undefined> {
+  const color = myColor(result.game.headers, myNames());
+  if (!color) return undefined;
+  try { await saveRecord(buildRecord(result, color)); return await addPuzzles(extractPuzzles(result, color)); }
+  catch { return undefined; }
+}
+function enterTraining(view: 'puzzles' | 'progress', showMenu = true) {
+  if (active) { status(t('status.wait')); return; }
+  if (!trainingView) {
+    orientationBeforeTraining = flipped ? 'b' : 'w';
+    live?.controller.abort(); variation = undefined; variationMoves = []; $('#variation').hidden = true;
+  }
+  trainingView = view; document.body.classList.add('training'); $('#training').hidden = false; $('#train-toggle').setAttribute('aria-pressed', 'true');
+  $('.panel-title h2').textContent = t('train.region');
+  showError(); status();
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-train]')) { const current = button.dataset.train === view; button.setAttribute('aria-selected', String(current)); button.tabIndex = current ? 0 : -1; }
+  $('#puzzle-view').hidden = view !== 'puzzles'; $('#progress-view').hidden = view !== 'progress';
+  if (view === 'progress') { trainer.stop(); restoreReviewBoard(); void showProgress(); }
+  else if (showMenu) void showHub();
+}
+function restoreReviewBoard() { setOrientation(orientationBeforeTraining); playerStrip(); refreshBoard(); }
+function exitTraining(restore = true) {
+  if (!trainingView) return;
+  trainer.stop(); trainingView = undefined;
+  document.body.classList.remove('training'); $('#training').hidden = true; $('#train-toggle').setAttribute('aria-pressed', 'false');
+  $('.panel-title h2').textContent = t('review.title');
+  setOrientation(orientationBeforeTraining); playerStrip();
+  const ply = retryReturn; retryReturn = undefined;
+  if (!restore) return;
+  if (ply !== undefined && game) navigate(ply); else refreshBoard();
+}
+
+// Puzzle rating (Elo-style) and recently seen themed puzzles, stored in this browser.
+const RATING_KEY = 'openchess-puzzle-rating'; const SEEN_KEY = 'openchess-seen-puzzles';
+function readJson<T>(key: string, fallback: T): T { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; } }
+function writeJson(key: string, value: unknown) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage may be blocked */ } }
+let startingRating = 1200;
+function puzzleRating(): { rating: number; played: number } { return readJson(RATING_KEY, { rating: startingRating, played: 0 }); }
+function ratePuzzle(puzzle: TrainingPuzzle, solved: boolean) {
+  if (puzzle.kind !== 'theme') return;
+  const current = puzzleRating();
+  writeJson(RATING_KEY, { rating: updateRating(current.rating, puzzle.rating, solved, current.played), played: current.played + 1 });
+  const seen = readJson<string[]>(SEEN_KEY, []);
+  writeJson(SEEN_KEY, [...seen.filter(id => id !== puzzle.id), puzzle.id].slice(-800));
+}
+/** Spaced repetition: every puzzle of the user's own games, and every themed puzzle they failed. */
+const reviewResult = (stored: Set<string>) => async (puzzle: TrainingPuzzle, solved: boolean) => {
+  ratePuzzle(puzzle, solved);
+  if (puzzle.kind === 'theme' && solved && !stored.has(puzzle.id)) return undefined;
+  const next = schedule(puzzle, solved); await savePuzzle(next); stored.add(next.id); return next;
+};
+let themeRows: Promise<PuzzleRow[]> | undefined;
+function loadThemeRows() { return themeRows ??= import('./data/puzzles.json').then(module => module.default as unknown as PuzzleRow[]).catch(error => { themeRows = undefined; throw error; }); }
+
+/** Exercise menu: own due puzzles, themes recommended from the user's errors, and every theme. */
+async function showHub() {
+  trainer.stop(); restoreReviewBoard();
+  let puzzles: TrainingPuzzle[] = []; let records: GameRecord[] = [];
+  try { [puzzles, records] = await Promise.all([allPuzzles(), allRecords()]); } catch { showError(t('error.indexedDb')); }
+  if (trainingView !== 'puzzles') return;
+  const elos = records.map(r => r.myElo).filter((e): e is number => !!e);
+  startingRating = elos.length ? Math.round(elos.slice(-10).reduce((a, b) => a + b, 0) / Math.min(10, elos.length)) : 1200;
+  const stats = progressStats(records); const counts = puzzleStats(puzzles);
+  const failed = new Map<Theme, number>();
+  for (const p of puzzles) if (p.kind === 'theme' && p.box === 0 && p.attempts) for (const theme of p.themes) if ((THEMES as string[]).includes(theme)) failed.set(theme as Theme, (failed.get(theme as Theme) ?? 0) + 1);
+  const recommended = [...[...failed].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([theme, count]) => ({ theme, reason: 'why.failedTheme' as const, count })), ...recommendedThemes(stats)]
+    .filter((item, i, list) => list.findIndex(other => other.theme === item.theme) === i).slice(0, 6);
+  const { rating, played } = puzzleRating();
+  const view = $('#puzzle-view');
+  view.innerHTML = renderHub({ ...counts, rating, played, recommended, failedThemes: puzzles.filter(p => p.kind === 'theme').length });
+  view.querySelector('#hub-due')?.addEventListener('click', () => {
+    const { queue, due } = trainingQueue(puzzles);
+    trainer.start(queue.slice(0, 15), { exitLabel: 'trainer.backHub', showSchedule: true, intro: due ? t('trainer.dueIntro', { due }) : t('trainer.extraIntro'), onResult: reviewResult(new Set(puzzles.map(p => p.id))), rating: () => puzzleRating().rating });
+  });
+  view.querySelectorAll<HTMLElement>('[data-theme]').forEach(button => button.onclick = () => void startTheme(button.dataset.theme as Theme, new Set(puzzles.map(p => p.id))));
+}
+async function startTheme(theme: Theme, stored: Set<string>) {
+  let rows: PuzzleRow[];
+  try { rows = await loadThemeRows(); } catch { showError(t('error.puzzles')); return; }
+  if (trainingView !== 'puzzles') return;
+  const queue = pickThemed(rows, theme, puzzleRating().rating, 10, new Set(readJson<string[]>(SEEN_KEY, []))).map(row => themePuzzle(row));
+  trainer.start(queue, { exitLabel: 'trainer.backHub', intro: t(`theme.${theme}`), onResult: reviewResult(stored), rating: () => puzzleRating().rating });
+}
+/** "Retry" on one reviewed move: a single puzzle, then back to the same move. */
+function startRetry(ply: number) {
+  if (!analysis) return;
+  const move = analysis.moves[ply - 1];
+  const puzzle = extractPuzzles(analysis, move.color).find(p => p.ply === ply);
+  if (!puzzle) return;
+  enterTraining('puzzles', false); retryReturn = ply;
+  trainer.start([puzzle], { exitLabel: 'trainer.backGame' });
+}
+/** All of this game's errors (the user's, or both sides' if unknown) in game order. */
+async function practiceGame() {
+  if (!analysis) return;
+  const mine = myColor(analysis.game.headers, myNames());
+  const extracted = (mine ? [mine] : ['w', 'b'] as Color[]).flatMap(c => extractPuzzles(analysis!, c)).sort((a, b) => a.ply - b.ply);
+  let stored = new Map<string, TrainingPuzzle>();
+  if (mine) { try { stored = new Map((await allPuzzles()).map(p => [p.id, p])); } catch { /* still playable without storage */ } }
+  const ply = selected;
+  enterTraining('puzzles', false); retryReturn = ply;
+  trainer.start(extracted.map(p => stored.get(p.id) ?? p), { exitLabel: 'trainer.backGame', showSchedule: !!mine, onResult: mine ? reviewResult(new Set(stored.keys())) : undefined });
+}
+async function openStoredGame(pgn: string, depth: number, ply = 0) {
+  try { loadPgn(pgn); } catch (error) { showError((error as Error).message); return; }
+  if ([8, 12, 16, 20, 24].includes(depth)) $<HTMLSelectElement>('#depth').value = String(depth);
+  try {
+    const cached = await readCache(await cacheKey(game!.pgn, depth));
+    if (cached) { analysis = cached; selected = 0; render(); if (ply) navigate(ply); return; }
+  } catch { /* IndexedDB unavailable */ }
+  $('#import-panel').hidden = false; $('#import-toggle').setAttribute('aria-expanded', 'true');
+  if (ply) navigate(ply);
+  status(t('status.notCached'));
+}
+async function showProgress() {
+  let records: GameRecord[] = []; let puzzles: TrainingPuzzle[] = [];
+  try { [records, puzzles] = await Promise.all([allRecords(), allPuzzles()]); } catch { showError(t('error.indexedDb')); }
+  if (trainingView !== 'progress') return;
+  const stats = progressStats(records); const counts = puzzleStats(puzzles);
+  const view = $('#progress-view');
+  view.innerHTML = renderProgress({ stats, records, puzzles: counts, advice: recommendations(stats, counts.due), names: myNames().join(', ') });
+  view.querySelector('#progress-train')?.addEventListener('click', () => enterTraining('puzzles'));
+  view.querySelector<HTMLFormElement>('#names-form')!.onsubmit = event => { event.preventDefault(); saveNames($<HTMLInputElement>('#my-names').value); status(t('status.namesSaved')); void showProgress(); };
+  view.querySelector('#reset-training')?.addEventListener('click', async () => {
+    if (!confirm(t('progress.resetConfirm'))) return;
+    try { await clearTraining(); status(t('status.trainingReset')); } catch { showError(t('error.indexedDb')); }
+    void showProgress();
+  });
+  const byId = new Map(records.map(r => [r.id, r]));
+  view.querySelectorAll<HTMLElement>('[data-record]').forEach(button => button.onclick = () => {
+    const record = byId.get(button.dataset.record!); if (!record) return;
+    exitTraining(false); void openStoredGame(record.pgn, record.depth);
+  });
+}
+$('#train-toggle').onclick = () => { if (trainingView) exitTraining(); else enterTraining('puzzles'); };
+document.querySelectorAll<HTMLButtonElement>('[data-train]').forEach(button => {
+  button.onclick = () => enterTraining(button.dataset.train as 'puzzles' | 'progress');
+  button.onkeydown = event => { if (['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); const next = trainingView === 'puzzles' ? 'progress' : 'puzzles'; enterTraining(next); $(`#tab-${next}`).focus(); } };
+});
+/** Analyses every listed game in turn (cached ones are reused) and feeds progress and puzzles. */
+async function analyzeAll() {
+  if (active) return;
+  const games = [...publicGames]; const depth = Number($<HTMLSelectElement>('#depth').value);
+  live?.controller.abort();
+  const controller = new AbortController(); active = controller; setBusy(true); showError(); status();
+  let analyzed = 0; let cached = 0; let added = 0; let finished = false;
+  try {
+    for (const [i, item] of games.entries()) {
+      if (controller.signal.aborted) throw new DOMException(t('analysis.cancelled'), 'AbortError');
+      let parsed: Game;
+      try { parsed = parseGame(item.pgn); } catch { continue; }
+      const prefix = t('progress.batch', { n: i + 1, total: games.length, white: item.white.username, black: item.black.username });
+      $<HTMLProgressElement>('#progress').value = i / games.length * 100; $('#progress-text').textContent = prefix;
+      let key: string | undefined; let result: Analysis | undefined;
+      try { key = await cacheKey(parsed.pgn, depth); result = await readCache(key); } catch { key = undefined; }
+      if (result) cached++;
+      else {
+        const { analyzeGame } = await loadAnalyzer(controller.signal);
+        engine ??= await createBrowserEngine(controller.signal);
+        result = await analyzeGame(parsed, engine, depth, controller.signal, progress => {
+          $<HTMLProgressElement>('#progress').value = (i + progress.done / progress.total) / games.length * 100;
+          $('#progress-text').textContent = `${prefix} · ${Math.round(progress.done / progress.total * 100)}%`;
+        });
+        if (key) { try { await writeCache(key, result); } catch { /* memory only */ } }
+        analyzed++;
+      }
+      added += await recordTraining(result) ?? 0;
+    }
+    finished = true;
+    status(t('status.batchDone', { count: analyzed + cached, cached, puzzles: added }));
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') status(t('status.batchCancelled', { count: analyzed + cached }));
+    else showError(error instanceof Error ? error.message : t('error.analysis'));
+  } finally { engine?.dispose(); engine = undefined; setBusy(false); }
+  if (finished || analyzed + cached) { const message = $('#status').textContent ?? ''; enterTraining('progress'); status(message); }
 }
 const RESTORE_KEY = 'openchess-restore';
 interface RestoreState { pgn: string; depth: number; selected: number; loaded: boolean; analyzed: boolean; flipped?: boolean }

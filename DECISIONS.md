@@ -1,5 +1,25 @@
 # Decisions
 
+## Pieces, board and sounds closer to chess.com · 2026-12-15
+
+- The user found the synthesized sounds unpleasant and prefers chess.com's look. chess.com's Neo pieces and sounds are proprietary, so we use free equivalents: Kaneo (CC BY 4.0, drawn after Neo) as the default set, bundled with the page to avoid a flash of cburnett, and recorded wooden-piece sounds from PyChess (GPL-3.0-or-later). Lichess's standard sounds are non-free and its other sound packs are AGPL or NonCommercial, so they are excluded.
+- Sounds are small WAV files (about 70 KB in total) fetched and decoded on first use with Web Audio; castling has its own sound.
+- After a puzzle ends the board stays playable: the user's move is applied and the shared explorer Stockfish answers at depth 12. Free play never changes the puzzle result or its schedule.
+
+## Training and appearance · extension 1.4.0 · 2026-12-15
+
+- Goal from the user: help them improve, with exercises on what they fail and a more polished design using open-source resources.
+- Training lives in `src/training/` as pure modules (clock, phases, pgn, puzzles, insights) plus `store.ts` (IndexedDB) and `ui.ts`, so the logic is unit-tested without a browser and `main.ts` only wires it up.
+- Identity: a game counts as the user's only when one of their usernames plays it (remembered chess.com player plus extra names). Example games and other people's games never pollute progress.
+- Own puzzles: blunders, mistakes and misses of the user's side. Accepted answers are every MultiPV first move within the "excellent" band (2 pp) of the best, so several good moves pass. Leitner boxes with intervals 10 min / 1 / 3 / 7 / 16 / 35 days; a hint or reveal counts as a miss.
+- Themed exercises: the Lichess puzzle database is CC0 but 311 MB. `scripts/prepare-puzzles.mjs` streams only the start of the file (sorted by PuzzleId, effectively random), keeps 24 well-rated puzzles (deviation ≤85, popularity ≥85, ≥300 plays) per theme and rating band, and stops: 3,166 puzzles, 146 KB gzip, lazy-loaded. Mate-in-1 above 2200 and smothered mates above 1800 are scarce, as recorded in `puzzles-source.json`. Validated in unit tests (every move legal, every theme ≥20 puzzles).
+- Recommendations map the explanation tags of the user's own errors (material, mate, fork, king), the weakest phase, misses, blunder rate and time trouble to Lichess themes; themes failed in previous sessions come first. The puzzle rating is a simple Elo with K 40 for the first 20 puzzles, seeded from the user's game rating.
+- Phases follow Lichess's Divider in spirit (≤12 majors/minors or a sparse back rank starts the middlegame, ≤6 the endgame; book moves stay in the opening; middlegame by ply 24 at the latest). It is a heuristic and only used for statistics and advice.
+- Clocks are read from `[%clk]` comments of the main line; time spent includes the increment. Time trouble: under 10% of the base (minimum 10 s), or 30 s when the control is unknown.
+- Design: piece sets copied from lichess-org/lila at a pinned commit, only licences without NonCommercial clauses (sets such as maestro, california, cardinal, staunty or alpha are excluded). They are inlined in per-set CSS chunks scoped to `.board-shell`, so previews in the dialog keep their own pieces. Lichess board images and sounds are AGPL/non-free, so board colours are our own CSS and sounds are synthesized with Web Audio. Inter (OFL) via npm, no CDN.
+- The annotated PGN uses standard NAGs ($1 $2 $3 $4 $6), `[%eval]`, `[%clk]` and a variation with the engine's alternative after each inaccuracy, mistake, miss and blunder, wrapped at 80 columns.
+- The analysis cache format and rules version are unchanged; old cached analyses work with every new feature (clocks are re-read from the stored PGN).
+
 ## Your side at the bottom · extension 1.3.1 · 2026-12-11
 
 - The user's own side is shown at the bottom, as chess.com does. The extension reads the orientation of chess.com's board element (`flipped` means Black at the bottom; chess.com always draws the signed-in player's games from their side) and passes `orientation` in the URL fragment; the background only forwards `white`/`black`.
