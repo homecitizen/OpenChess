@@ -57,8 +57,8 @@ test('entrena con tus errores, ejercicios por tema, progreso y apariencia', asyn
   await expect(page.locator('#puzzle-view')).toContainText('Sigue jugando desde aquí');
   const box = (await page.locator('#board').boundingBox())!;
   const square = (file: number, rank: number) => page.locator('#board').click({ position: { x: (file + 0.5) * box.width / 8, y: (7 - rank + 0.5) * box.height / 8 } });
-  await square(2, 3); await square(3, 4); // 11. Bxd5+
-  await expect(page.locator('.explore-line')).toHaveText(/^11\. Bxd5\+ K\w+/, { timeout: 30000 });
+  await square(2, 3); await square(3, 4); // Bc4xd5+, legal in both puzzles
+  await expect(page.locator('.explore-line')).toHaveText(/^\d+\. Bxd5\+ \S+$/, { timeout: 30000 });
   await page.getByRole('button', { name: '↺ Volver a la posición del puzzle' }).click();
   await expect(page.locator('.explore-line')).toHaveCount(0);
   await page.getByRole('button', { name: 'Volver a ejercicios' }).click();
