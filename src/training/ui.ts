@@ -188,7 +188,7 @@ export class Trainer {
     const finished = this.state !== 'solving';
     const line = finished ? numberedLine(puzzle.fen, puzzle.solution, puzzle.kind === 'theme' ? 12 : 8) : '';
     const interval = this.options.showSchedule && finished ? INTERVALS[this.failed ? 0 : puzzle.box] : undefined;
-    const when = interval === undefined ? '' : interval < 86_400_000 ? t('trainer.nextSoon') : t('trainer.nextDays', { days: Math.round(interval / 86_400_000) });
+    const when = interval === undefined ? '' : interval < 86_400_000 ? t('trainer.nextSoon') : interval < 2 * 86_400_000 ? t('trainer.nextTomorrow') : t('trainer.nextDays', { days: Math.round(interval / 86_400_000) });
     const rating = this.options.rating?.();
     const progress = this.queue.map((_, i) => `<span class="${i < this.index ? 'done' : i === this.index ? 'current' : ''}"></span>`).join('');
     view.innerHTML = `

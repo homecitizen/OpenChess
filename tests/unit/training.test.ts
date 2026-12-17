@@ -12,6 +12,11 @@ import { annotatedPgn, clockTag, pgnLine } from '../../src/training/pgn';
 import { extractPuzzles, isCorrect, pickThemed, puzzleId, schedule, themePuzzle, trainingQueue, updateRating, INTERVALS, type PuzzleRow } from '../../src/training/puzzles';
 import { buildRecord, keyMoments, myColor, openingFamily, progressStats, recommendations, recommendedThemes, timeClass, THEMES, type GameRecord } from '../../src/training/insights';
 import { PIECE_SETS } from '../../src/ui/appearance';
+import { EnginePool, poolSize } from '../../src/engine/pool';
+import type { Engine, SearchPosition } from '../../src/engine/types';
+import { bookMoves, cardsOnLine, deviations, gameTree, openingErrors, openingName, positionKey, suggestRepertoire, type Book } from '../../src/training/repertoire';
+import { LEVELS, levelFor, playPgn, playResult } from '../../src/training/play';
+import { guessGrade, POINTS } from '../../src/training/guess';
 
 const PGN = `[Event "Test"]
 [Date "2026.12.10"]
@@ -193,5 +198,85 @@ describe('piece sets', () => {
       const css = readFileSync(`src/ui/pieces/${set}.css`, 'utf8');
       expect(css.match(/background-image:url\('data:image\/svg\+xml;base64,/g), set).toHaveLength(12);
     }
+  });
+});
+
+describe('parallel analysis', () => {
+  it('sizes the pool to the machine and never runs two searches on one engine', async () => {
+    expect(poolSize(12)).toBe(6); expect(poolSize(8)).toBe(4); expect(poolSize(2)).toBe(1); expect(poolSize(1)).toBe(1); expect(poolSize(16, true)).toBe(2);
+    const running = new Set<number>(); let peak = 0; let overlap = false;
+    const fake = (id: number): Engine => ({ init: async () => undefined, dispose: () => undefined, evaluate: async (position: SearchPosition) => {
+      if (running.has(id)) overlap = true;
+      running.add(id); peak = Math.max(peak, running.size);
+      await new Promise(resolve => setTimeout(resolve, 5)); running.delete(id);
+      return { fen: position.fen, depth: 1, lines: [] };
+    } });
+    const pool = new EnginePool([fake(1), fake(2), fake(3)]);
+    const position = parseGame('1. e4 *').positions[0];
+    await Promise.all(Array.from({ length: 10 }, () => pool.evaluate(position, 1)));
+    expect(peak).toBe(3); expect(overlap).toBe(false);
+  });
+});
+
+describe('opening repertoire', () => {
+  // A tiny book: the positions after 1.e4, 1.e4 e5, 1.e4 e5 2.Nf3 and 1.e4 c5.
+  const named = new Map<string, string>();
+  for (const [line, name] of [[['e2e4'], "King's Pawn Game"], [['e2e4', 'e7e5'], "King's Pawn Game"], [['e2e4', 'e7e5', 'g1f3'], "King's Knight Opening"], [['e2e4', 'c7c5'], 'Sicilian Defense']] as const) {
+    const chess = new Chess(); for (const move of line) chess.move(move); named.set(positionKey(chess.fen()), name);
+  }
+  const book: Book = fen => { const name = named.get(positionKey(fen)); return name ? { eco: 'X', name } : undefined; };
+  const record = (pgn: string, result: GameRecord['result'], early: GameRecord['early'] = []): GameRecord => ({ ...buildRecord(fakeAnalysis(), 'w'), pgn, result, color: 'w', early });
+  const records = [
+    record('1. e4 e5 2. Nf3 Nc6 3. Bc4 *', 'win'),
+    record('1. e4 e5 2. Qh5 Nc6 3. Bc4 *', 'loss', [{ ply: 3, category: 'mistake', loss: 12, best: 'g1f3' }]),
+    record('1. e4 e5 2. Qh5 g6 *', 'loss', [{ ply: 3, category: 'inaccuracy', loss: 6, best: 'g1f3' }]),
+    record('1. e4 c5 2. Nf3 d6 *', 'draw'),
+  ];
+  const tree = gameTree(records, 'w');
+  it('builds a tree of the user’s games with results and graded errors', () => {
+    const root = tree.get(positionKey(new Chess().fen()))!;
+    expect(root.games).toBe(4); expect(root.moves.get('e2e4')).toMatchObject({ games: 4, points: 1.5, decided: 4 });
+    const afterE5 = new Chess(); afterE5.move('e4'); afterE5.move('e5');
+    const node = tree.get(positionKey(afterE5.fen()))!;
+    expect(node.moves.get('d1h5')).toMatchObject({ games: 2, errors: 2, best: 'g1f3' });
+    expect(node.line).toEqual(['e2e4', 'e7e5']);
+  });
+  it('suggests a repertoire: most played moves, Stockfish’s move where the habit fails, every opponent reply', () => {
+    const cards = suggestRepertoire(tree, 'w', book, 0);
+    const byLine = new Map(cards.map(card => [card.line.join(' '), card]));
+    expect(byLine.get('')).toMatchObject({ move: 'e2e4', san: 'e4', source: 'games' });
+    expect(byLine.get('e2e4 e7e5')).toMatchObject({ move: 'g1f3', san: 'Nf3' }); // Qh5 failed twice: Nf3 instead
+    expect(byLine.get('e2e4 c7c5')).toMatchObject({ move: 'g1f3' });
+    expect(byLine.get('e2e4 e7e5 g1f3 b8c6')).toMatchObject({ move: 'f1c4' });
+    expect(cards.every(card => card.color === 'w' && card.box === 0)).toBe(true);
+    expect(cardsOnLine(cards, 'w', ['e2e4', 'e7e5', 'g1f3', 'b8c6']).map(card => card.san)).toEqual(['e4', 'Nf3', 'Bc4']);
+  });
+  it('finds where the user leaves the book and their recurring opening errors', () => {
+    const start = bookMoves(new Chess().fen(), book);
+    expect(start.map(move => move.san)).toEqual(['e4']);
+    expect(openingName(['e2e4', 'e7e5', 'g1f3', 'b8c6'], book)).toBe("King's Knight Opening");
+    const found = deviations(tree, 'w', book);
+    expect(found.map(d => d.played.san)).toContain('Qh5');
+    expect(found.find(d => d.played.san === 'Qh5')!.book.map(b => b.san)).toEqual(['Nf3']);
+    expect(openingErrors(tree, 'w', book)[0].move).toMatchObject({ san: 'Qh5', errors: 2 });
+  });
+});
+
+describe('play and guess the move', () => {
+  it('maps ratings to levels and writes a PGN the analyser accepts', () => {
+    expect(LEVELS).toHaveLength(10); expect(levelFor(1500)).toBe(5); expect(levelFor(400)).toBe(1); expect(levelFor(3300)).toBe(10);
+    const chess = new Chess(); for (const move of ['f3', 'e5', 'g4', 'Qh4#']) chess.move(move);
+    expect(playResult(chess, 'w')).toBe('loss'); expect(playResult(chess, 'b')).toBe('win');
+    const pgn = playPgn(chess, 'b', 'tester', 4, 'win');
+    const game = parseGame(pgn);
+    expect(game.headers).toMatchObject({ White: 'Stockfish (level 4)', Black: 'tester', Result: '0-1' });
+    expect(game.moves).toHaveLength(4);
+    const fromPosition = new Chess('7k/P7/8/8/8/8/6PP/6K1 w - - 0 1'); fromPosition.move('a8=Q+');
+    expect(parseGame(playPgn(fromPosition, 'w', 'tester', 2)).initialFen).toBe('7k/P7/8/8/8/8/6PP/6K1 w - - 0 1');
+  });
+  it('grades guesses with the review thresholds', () => {
+    expect(guessGrade(0, true)).toBe('best'); expect(guessGrade(1.5, false)).toBe('excellent'); expect(guessGrade(4, false)).toBe('good');
+    expect(guessGrade(8, false)).toBe('inaccuracy'); expect(guessGrade(15, false)).toBe('mistake'); expect(guessGrade(40, false)).toBe('blunder');
+    expect([POINTS.best, POINTS.good, POINTS.inaccuracy, POINTS.blunder]).toEqual([5, 4, 2, 0]);
   });
 });

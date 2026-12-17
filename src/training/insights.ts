@@ -17,7 +17,10 @@ export interface GameRecord {
   moves: number; opening?: string; timeClass?: TimeClass;
   errors: number; timeTroubleErrors: number; tags: Record<string, number>;
   depth: number; pgn: string;
+  /** The user's opening moves (first 30 plies) with their grade and Stockfish's choice, for the repertoire. Absent in older records. */
+  early?: EarlyMove[];
 }
+export interface EarlyMove { ply: number; category: Category; loss: number; best?: string }
 
 const known = (value?: string) => value && value.trim() !== '?' ? value.trim() : undefined;
 export const ERRORS: Category[] = TRAINABLE;
@@ -66,6 +69,7 @@ export function buildRecord(analysis: Analysis, color: Color): GameRecord {
     phases: phaseAccuracy(analysis, color), counts: { ...analysis.players[color].counts },
     moves: own.length, opening, timeClass: timeClass(h.TimeControl),
     errors: errors.length, timeTroubleErrors: errors.filter(({ i }) => inTimeTrouble(clocks[i], control)).length, tags, depth: analysis.depth, pgn: game.pgn,
+    early: own.filter(({ move }) => move.ply <= 30).map(({ move, i }) => ({ ply: move.ply, category: move.category, loss: Math.round(move.loss * 10) / 10, best: analysis.positions[i]?.lines[0]?.moves[0] })),
   };
 }
 

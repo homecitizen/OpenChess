@@ -3,7 +3,7 @@ import { numberedLine, parseGame, sanLine, uci, type Game } from './chess/game';
 import type { Analysis, AnalyzedMove } from './analysis/analyze';
 import { cacheKey, readCache, writeCache, clearCache } from './analysis/cache';
 import { loadAnalyzer } from './analysis/load';
-import { createBrowserEngine } from './engine/browser';
+import { createAnalysisPool, createBrowserEngine } from './engine/browser';
 import type { Engine, Evaluation, Score } from './engine/types';
 import type { UciEngine } from './engine/uci';
 import { CATEGORY, CATEGORIES, type Category } from './classification/config';
@@ -22,13 +22,20 @@ import { annotatedPgn } from './training/pgn';
 import { formatClock, formatSpent, inTimeTrouble, moveTimes, parseTimeControl, readClocks, type MoveTime } from './training/clock';
 import { PHASES, gamePhases, phaseAccuracy } from './training/phases';
 import { extractPuzzles, pickThemed, puzzleStats, schedule, themePuzzle, trainingQueue, updateRating, TRAINABLE, type PuzzleRow, type TrainingPuzzle } from './training/puzzles';
-import { buildRecord, keyMoments, myColor, progressStats, recommendations, recommendedThemes, THEMES, type GameRecord, type Theme } from './training/insights';
-import { addPuzzles, allPuzzles, allRecords, clearTraining, savePuzzle, saveRecord } from './training/store';
+import { buildRecord, keyMoments, myColor, progressStats, recommendations, recommendedThemes, sortRecords, THEMES, type GameRecord, type Theme } from './training/insights';
+import { addPuzzles, allCards, allPuzzles, allRecords, clearTraining, deleteCard, saveCards, savePuzzle, saveRecord } from './training/store';
+import { PLAY_EVENT, PlayController } from './training/play';
+import { GuessController } from './training/guess';
+import { RepertoireView } from './training/repertoire-ui';
 import { Trainer, renderHub, renderProgress } from './training/ui';
 import '@fontsource-variable/inter';
 import './ui/style.css';
 import { BOARDS, PIECE_SETS, applyAppearance, loadAllPieceSets, readAppearance, type Board, type PieceSet } from './ui/appearance';
 
+/** Training sections, in tab order. */
+const TRAIN_VIEWS = ['puzzles', 'openings', 'play', 'guess', 'progress'] as const;
+type TrainView = typeof TRAIN_VIEWS[number];
+const viewId = (view: TrainView) => view === 'puzzles' ? 'puzzle-view' : `${view}-view`;
 document.documentElement.lang = language();
 document.title = t('meta.title');
 document.querySelector('meta[name="description"]')?.setAttribute('content', t('meta.description'));
@@ -59,7 +66,7 @@ $('#app').innerHTML = `
       <section class="chart-panel"><div id="chart">${renderChart(undefined, 0)}</div><span id="chart-info" class="sr-only">${t('chart.whiteAdvantage')}</span></section>
       <section id="summary" class="summary-panel" role="tabpanel" aria-labelledby="tab-summary" hidden></section>
       <div id="variation" class="variation" hidden><span class="variation-tag">${t('variation.tag')}</span><span id="variation-line"></span><button id="reset-variation" class="quiet">${t('variation.back')}</button></div>
-      <section id="training" class="training-panel" aria-label="${t('train.region')}" hidden><div class="tabs" role="tablist" aria-label="${t('train.region')}"><button role="tab" id="tab-puzzles" data-train="puzzles" aria-selected="true" aria-controls="puzzle-view">${t('train.puzzles')}</button><button role="tab" id="tab-progress" data-train="progress" aria-selected="false" aria-controls="progress-view">${t('train.progress')}</button></div><div id="puzzle-view" class="puzzle-view" role="tabpanel" aria-labelledby="tab-puzzles"></div><div id="progress-view" class="progress-view" role="tabpanel" aria-labelledby="tab-progress" hidden></div></section>
+      <section id="training" class="training-panel" aria-label="${t('train.region')}" hidden><div class="tabs train-tabs" role="tablist" aria-label="${t('train.region')}">${TRAIN_VIEWS.map(v => `<button role="tab" id="tab-${v}" data-train="${v}" aria-selected="${v === 'puzzles'}" aria-controls="${viewId(v)}">${t(`train.${v}`)}</button>`).join('')}</div>${TRAIN_VIEWS.map(v => `<div id="${viewId(v)}" class="${viewId(v)}" role="tabpanel" aria-labelledby="tab-${v}"${v === 'puzzles' ? '' : ' hidden'}></div>`).join('')}</section>
       <div id="review-content" role="tabpanel" aria-labelledby="tab-moves" hidden><div id="game-title" class="game-title"></div><div id="move-detail" class="move-detail"></div><div class="review-actions"><button id="review-best" class="secondary">${t('review.best')}</button><button id="review-next" class="primary">${t('review.next')}</button></div><details class="engine-disclosure" open><summary>${t('review.engineLines')}</summary><div id="engine-lines" class="engine-lines"></div></details><div id="move-list" class="move-list" aria-label="${t('review.moveList')}"></div></div>
     </div>
     <div class="navigation"><button id="flip" class="icon-button" title="${t('nav.flip')}" aria-label="${t('nav.flip')}">⇅</button><button id="first" class="icon-button" title="${t('nav.firstTitle')}" aria-label="${t('nav.first')}">⏮</button><button id="prev" class="icon-button" title="${t('nav.prevTitle')}" aria-label="${t('nav.prev')}">◀</button><span id="position-label">${t('nav.initial')}</span><button id="next" class="icon-button" title="${t('nav.nextTitle')}" aria-label="${t('nav.next')}">▶</button><button id="last" class="icon-button" title="${t('nav.lastTitle')}" aria-label="${t('nav.last')}">⏭</button><button id="arrow" class="icon-button active" aria-pressed="true" title="${t('nav.arrow')}" aria-label="${t('nav.arrow')}">↗</button></div>
@@ -81,7 +88,7 @@ let variationMoves: string[] = []; let liveEval: Evaluation | undefined; let liv
 let explorer: Promise<UciEngine> | undefined; let live: { controller: AbortController; done: Promise<void> } | undefined;
 
 const board = new ReviewBoard($('#board'), token => {
-  if (trainingView) { if (trainer.active) trainer.move(token); else refreshBoard(); return; }
+  if (trainingView) { const mode = activeMode(); if (mode) void mode.move(token); else refreshBoard(); return; }
   if (!game) { board.set(new Chess().fen()); return; }
   if (!variation && game.positions[selected + 1]?.moves.at(-1) === token) { navigate(selected + 1); return; }
   playVariation(token);
@@ -302,6 +309,7 @@ function renderDetail() {
     $('#move-detail').innerHTML = coach(`<div class="detail-heading">${badge(move.category)}<strong>${esc(game!.moves[selected - 1].san)} <span style="color:${c.color}">${phrase(move.category)}</span></strong>${evalPill(after.lines[0].score, after.terminal)}</div><p>${esc(explanation.text)}</p><p class="idea">${esc(explanation.idea)}</p>${timeLine}`)
       + (showBest ? `<div class="best-choice">${badge('best')}<div><strong>${esc(t('detail.wasBest', { move: sanLine(analysis.game.moves[selected - 1].before, [bestLine.moves[0]], 1) }))}</strong><span>${esc(numberedLine(analysis.game.moves[selected - 1].before, bestLine.moves, 6))} · ${t('detail.loss', { loss: move.loss.toFixed(1) })}</span></div>${evalPill(bestLine.score)}</div>` : '') + retry;
     document.querySelector('#retry-move')?.addEventListener('click', () => startRetry(selected));
+    if (analysis.positions[selected].terminal === undefined) { $('#move-detail').insertAdjacentHTML('beforeend', `<button id="play-from" class="quiet full">${t('detail.playFrom')}</button>`); $('#play-from').onclick = playFromHere; }
   } else $('#move-detail').innerHTML = coach(`<div class="detail-heading"><strong>${t('detail.startTitle')}</strong></div><p>${t('detail.startText')}</p>`);
   const evaluation = analysis.positions[selected];
   $('#engine-lines').innerHTML = engineLines(evaluation, evaluation.terminal ? (evaluation.terminal === 'mate' ? t('checkmate') : t('draw')) : t('lines.depth', { depth: evaluation.depth, count: evaluation.lines.length }));
@@ -322,9 +330,10 @@ function renderSummary() {
   const practice = (mine ? [mine] : ['w', 'b'] as Color[]).reduce((n, c) => n + extractPuzzles(analysis!, c).length, 0);
   const phaseHtml = PHASES.map(p => `<div class="summary-row phase-row"><span class="category-label">${t(`phase.${p}`)}</span><strong>${phaseRows.w[p]?.toFixed(1) ?? '—'}</strong><span></span><strong>${phaseRows.b[p]?.toFixed(1) ?? '—'}</strong></div>`).join('');
   const momentsHtml = `<section class="key-moments"><h3>${mine ? t('summary.keyMomentsYou') : t('summary.keyMoments')}</h3>${moments.length ? moments.map(m => momentButton(m)).join('') : `<p class="field-note">${t('summary.noErrors')}</p>`}${practice ? `<button id="practice-game" class="secondary full">${t('summary.practice', { count: practice })}</button>` : ''}${mine ? '' : `<p class="field-note">${t('summary.notYou')}</p>`}</section>`;
-  $('#summary').innerHTML = `${coach(`<p>${resultText()}</p>`)}<div class="summary-table"><div class="summary-row summary-head"><span>${t('summary.players')}</span><strong>${esc(playerName(analysis.game, 'w'))}</strong><span></span><strong>${esc(playerName(analysis.game, 'b'))}</strong></div><div class="summary-row summary-accuracy"><span>${t('accuracy')}</span><b class="accuracy-box white">${players.w.accuracy?.toFixed(1) ?? '—'}</b><span></span><b class="accuracy-box black">${players.b.accuracy?.toFixed(1) ?? '—'}</b></div>${phaseHtml}<hr/>${CATEGORIES.map(c => `<div class="summary-row" data-category="${c}" style="--grade:${CATEGORY[c].color}"><span class="category-label">${CATEGORY[c].label}</span><strong>${players.w.counts[c]}</strong>${badge(c)}<strong>${players.b.counts[c]}</strong></div>`).join('')}</div>${momentsHtml}<button id="start-review" class="primary full big">${t('summary.start')}</button><button id="export-pgn" class="quiet full">${t('summary.exportPgn')}</button><button id="export-analysis" class="quiet full">${t('summary.export')}</button>`;
+  $('#summary').innerHTML = `${coach(`<p>${resultText()}</p>`)}<div class="summary-table"><div class="summary-row summary-head"><span>${t('summary.players')}</span><strong>${esc(playerName(analysis.game, 'w'))}</strong><span></span><strong>${esc(playerName(analysis.game, 'b'))}</strong></div><div class="summary-row summary-accuracy"><span>${t('accuracy')}</span><b class="accuracy-box white">${players.w.accuracy?.toFixed(1) ?? '—'}</b><span></span><b class="accuracy-box black">${players.b.accuracy?.toFixed(1) ?? '—'}</b></div>${phaseHtml}<hr/>${CATEGORIES.map(c => `<div class="summary-row" data-category="${c}" style="--grade:${CATEGORY[c].color}"><span class="category-label">${CATEGORY[c].label}</span><strong>${players.w.counts[c]}</strong>${badge(c)}<strong>${players.b.counts[c]}</strong></div>`).join('')}</div>${momentsHtml}<button id="start-review" class="primary full big">${t('summary.start')}</button><button id="guess-game" class="secondary full">${t('summary.guess')}</button><button id="export-pgn" class="quiet full">${t('summary.exportPgn')}</button><button id="export-analysis" class="quiet full">${t('summary.export')}</button>`;
   $('#summary').querySelectorAll<HTMLElement>('[data-ply]').forEach(button => button.onclick = () => navigate(Number(button.dataset.ply)));
   document.querySelector('#practice-game')?.addEventListener('click', () => void practiceGame());
+  $('#guess-game').onclick = guessCurrent;
   $('#export-pgn').onclick = () => download('openchess-analysis.pgn', annotatedPgn(analysis!), 'application/x-chess-pgn');
   $('#start-review').onclick = () => navigate(1);
   $('#export-analysis').onclick = () => download('openchess-analysis.json', JSON.stringify(analysis, null, 2), 'application/json');
@@ -416,7 +425,7 @@ async function analyze() {
     $('#progress-text').textContent = t('progress.loadingCore');
     const { analyzeGame } = await loadAnalyzer(controller.signal);
     if (controller.signal.aborted) throw new DOMException(t('analysis.cancelled'), 'AbortError');
-    engine = await createBrowserEngine(controller.signal);
+    engine = await createAnalysisPool(controller.signal);
     if (controller.signal.aborted) throw new DOMException(t('analysis.cancelled'), 'AbortError');
     const result = await analyzeGame(current, engine, depth, controller.signal, progress => {
       $<HTMLProgressElement>('#progress').value = progress.done / progress.total * 100;
@@ -478,7 +487,7 @@ async function initialImport() {
   finally { if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
 }
 // ---- Training: puzzles from the user's own errors, spaced repetition and progress across games ----
-let trainingView: 'puzzles' | 'progress' | undefined; let orientationBeforeTraining: 'w' | 'b' = 'w'; let retryReturn: number | undefined;
+let trainingView: TrainView | undefined; let orientationBeforeTraining: 'w' | 'b' = 'w'; let retryReturn: number | undefined;
 function trainingStrip(puzzle: TrainingPuzzle) {
   for (const [location, color] of [['bottom', puzzle.color], ['top', puzzle.color === 'w' ? 'b' : 'w']] as const) {
     const own = color === puzzle.color;
@@ -488,29 +497,78 @@ function trainingStrip(puzzle: TrainingPuzzle) {
     avatar.textContent = color === 'w' ? '♔' : '♚'; avatar.className = `avatar ${color === 'w' ? 'white' : 'black'}-avatar`;
   }
 }
+/** Orientation and names for the training modes (no ratings or accuracy). */
+function setStrip(bottom: Color, white: string, black: string) {
+  setOrientation(bottom);
+  for (const [location, color] of [['bottom', bottom], ['top', bottom === 'w' ? 'b' : 'w']] as const) {
+    $(`#${location}-player`).textContent = color === 'w' ? white : black;
+    $(`#${location}-rating`).textContent = ''; $(`#${location}-accuracy`).textContent = '—';
+    const avatar = $(`#${location}-player`).parentElement!.previousElementSibling!;
+    avatar.textContent = color === 'w' ? '♔' : '♚'; avatar.className = `avatar ${color === 'w' ? 'white' : 'black'}-avatar`;
+  }
+  setEvalBar(); $('#board-grade').hidden = true;
+}
+/** Training modes share the explorer engine one search at a time; live variations are stopped first. */
+let explorerQueue: Promise<unknown> = Promise.resolve();
+function withExplorer<T>(work: (engine: UciEngine) => Promise<T>): Promise<T> {
+  const run = explorerQueue.catch(() => undefined).then(async () => {
+    live?.controller.abort(); await live?.done.catch(() => undefined); live = undefined;
+    explorer ??= createBrowserEngine().catch(error => { explorer = undefined; throw error; });
+    return work(await explorer);
+  });
+  explorerQueue = run; return run;
+}
 const trainer = new Trainer({
   board, view: $('#puzzle-view'),
   setup: puzzle => { setOrientation(puzzle.color); trainingStrip(puzzle); setEvalBar(); $('#board-grade').hidden = true; },
   openGame: puzzle => { retryReturn = undefined; exitTraining(false); void openStoredGame(puzzle.pgn, puzzle.depth, puzzle.ply); },
   exit: () => { if (retryReturn !== undefined) exitTraining(); else void showHub(); },
-  reply: async (fen, signal) => {
-    // Shares the explorer engine with live variations; a running analysis keeps its own engine.
-    live?.controller.abort(); await live?.done.catch(() => undefined); live = undefined;
-    explorer ??= createBrowserEngine().catch(error => { explorer = undefined; throw error; });
-    const uci = await explorer; if (signal.aborted) return undefined;
-    const legalMoves = new Chess(fen).moves().length; if (!legalMoves) return undefined;
-    return (await uci.evaluate({ initialFen: fen, moves: [], fen, legalMoves }, 12, signal)).bestMove;
-  },
+  reply: (fen, signal) => withExplorer(async engine => {
+    // Never pass the signal down: aborting a search terminates the worker. A late reply is simply ignored.
+    const legalMoves = new Chess(fen).moves().length; if (signal.aborted || !legalMoves) return undefined;
+    return (await engine.evaluate({ initialFen: fen, moves: [], fen, legalMoves }, 12)).bestMove;
+  }),
 });
+let playEngine: Promise<UciEngine> | undefined;
+const player = new PlayController({
+  board, view: $('#play-view'), setup: setStrip,
+  engine: () => playEngine ??= createBrowserEngine().catch(error => { playEngine = undefined; throw error; }),
+  analyze: (pgn, color) => { exitTraining(false); try { loadPgn(pgn, color); } catch (error) { showError((error as Error).message); return; } void analyze(); },
+  me: () => myNames()[0] ?? t('play.you'),
+  rating: () => startingRating,
+});
+const repertoire = new RepertoireView({
+  board, view: $('#openings-view'),
+  setup: color => setStrip(color, color === 'w' ? t('play.you') : t('rep.opponent'), color === 'b' ? t('play.you') : t('rep.opponent')),
+  book: async () => (await import('./classification/openings')).openingFor,
+  records: allRecords, cards: allCards, save: saveCards, remove: deleteCard,
+  evaluate: fen => withExplorer(engine => { const legalMoves = new Chess(fen).moves().length; return legalMoves ? engine.evaluate({ initialFen: fen, moves: [], fen, legalMoves }, 16) : Promise.resolve(undefined); }),
+  play: (fen, label) => { enterTraining('play', false); player.open(fen, label); },
+  error: message => showError(message),
+});
+const guesser = new GuessController({
+  board, view: $('#guess-view'), setup: setStrip,
+  evaluate: (position, depth, move) => withExplorer(async engine => (await engine.evaluate(position, depth, undefined, move)).lines[0]),
+  openReview: () => { exitTraining(); navigate(0); },
+  exit: () => showGuessMenu(),
+});
+function activeMode() { return [trainer, player, repertoire, guesser].find(mode => mode.active); }
+function stopModes(except?: TrainView) {
+  if (except !== 'puzzles') trainer.stop();
+  if (except !== 'play') player.stop();
+  if (except !== 'openings') repertoire.stop();
+  if (except !== 'guess') guesser.stop();
+}
 function puzzlesNote(added?: number) { return added ? t('status.puzzlesAdded', { count: added }) : ''; }
 /** Saves the game summary and the user's errors as puzzles, when one of the user's names plays in it. */
 async function recordTraining(result: Analysis): Promise<number | undefined> {
   const color = myColor(result.game.headers, myNames());
   if (!color) return undefined;
-  try { await saveRecord(buildRecord(result, color)); return await addPuzzles(extractPuzzles(result, color)); }
+  // Games against Stockfish feed puzzles but not the progress statistics.
+  try { if (result.game.headers.Event !== PLAY_EVENT) await saveRecord(buildRecord(result, color)); return await addPuzzles(extractPuzzles(result, color)); }
   catch { return undefined; }
 }
-function enterTraining(view: 'puzzles' | 'progress', showMenu = true) {
+function enterTraining(view: TrainView, showMenu = true) {
   if (active) { status(t('status.wait')); return; }
   if (!trainingView) {
     orientationBeforeTraining = flipped ? 'b' : 'w';
@@ -520,14 +578,20 @@ function enterTraining(view: 'puzzles' | 'progress', showMenu = true) {
   $('.panel-title h2').textContent = t('train.region');
   showError(); status();
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-train]')) { const current = button.dataset.train === view; button.setAttribute('aria-selected', String(current)); button.tabIndex = current ? 0 : -1; }
-  $('#puzzle-view').hidden = view !== 'puzzles'; $('#progress-view').hidden = view !== 'progress';
-  if (view === 'progress') { trainer.stop(); restoreReviewBoard(); void showProgress(); }
-  else if (showMenu) void showHub();
+  for (const name of TRAIN_VIEWS) $(`#${viewId(name)}`).hidden = name !== view;
+  stopModes(view);
+  if (view === 'progress') { restoreReviewBoard(); void showProgress(); }
+  else if (!showMenu) return;
+  else if (view === 'puzzles') void showHub();
+  else if (view === 'openings') void repertoire.open();
+  else if (view === 'play') player.open();
+  else showGuessMenu();
 }
 function restoreReviewBoard() { setOrientation(orientationBeforeTraining); playerStrip(); refreshBoard(); }
 function exitTraining(restore = true) {
   if (!trainingView) return;
-  trainer.stop(); trainingView = undefined;
+  stopModes(); trainingView = undefined;
+  void playEngine?.then(engine => engine.dispose(), () => undefined); playEngine = undefined;
   document.body.classList.remove('training'); $('#training').hidden = true; $('#train-toggle').setAttribute('aria-pressed', 'false');
   $('.panel-title h2').textContent = t('review.title');
   setOrientation(orientationBeforeTraining); playerStrip();
@@ -638,10 +702,47 @@ async function showProgress() {
     exitTraining(false); void openStoredGame(record.pgn, record.depth);
   });
 }
+/** "Guess the move": the loaded game, or one of the user's analysed games still in the cache. */
+async function showGuessMenu() {
+  guesser.stop(); restoreReviewBoard();
+  const view = $('#guess-view');
+  const current = analysis ? `<div class="guess-current"><p><strong>${esc(t('guess.thisGame', { white: playerName(analysis.game, 'w'), black: playerName(analysis.game, 'b') }))}</strong></p><div class="trainer-actions"><button class="secondary" data-guess-color="w">♔ ${t('guess.asWhite')}</button><button class="secondary" data-guess-color="b">♚ ${t('guess.asBlack')}</button></div></div>` : '';
+  view.innerHTML = `${coach(`<p><strong>${t('guess.title')}</strong></p><p class="idea">${t('guess.intro')}</p>`)}${current}<h3>${t('guess.yourGames')}</h3><div id="guess-records" class="rep-list"><p class="idea">${t('rep.loading')}</p></div><p class="field-note">${t('guess.masterTip')}</p>`;
+  view.querySelectorAll<HTMLElement>('[data-guess-color]').forEach(button => button.onclick = () => { if (analysis) guesser.start(analysis, button.dataset.guessColor as Color); });
+  let records: GameRecord[] = [];
+  try { records = sortRecords(await allRecords()).slice(0, 10); } catch { /* storage blocked */ }
+  if (trainingView !== 'guess' || guesser.active) return;
+  const list = $('#guess-records');
+  list.innerHTML = records.length ? records.map((r, i) => `<button class="rep-item" data-guess-record="${i}"><strong>${esc(r.color === 'w' ? `${r.me} vs ${r.opponent}` : `${r.opponent} vs ${r.me}`)}</strong><span>${esc(r.date)}${r.opening ? ` · ${esc(r.opening)}` : ''}</span></button>`).join('') : `<p class="idea">${t('guess.noGames')}</p>`;
+  list.querySelectorAll<HTMLElement>('[data-guess-record]').forEach(button => button.onclick = () => void guessRecord(records[Number(button.dataset.guessRecord)]));
+}
+async function guessRecord(record: GameRecord) {
+  let cached: Analysis | undefined;
+  try { cached = await readCache(await cacheKey(record.pgn, record.depth)); } catch { /* IndexedDB unavailable */ }
+  if (!cached) { exitTraining(false); void openStoredGame(record.pgn, record.depth); return; }
+  try { loadPgn(cached.game.pgn, record.color); } catch (error) { showError((error as Error).message); return; }
+  analysis = cached; selected = 0; render();
+  enterTraining('guess', false); guesser.start(cached, record.color);
+}
+function guessCurrent() {
+  if (!analysis) return;
+  const color = myColor(analysis.game.headers, myNames()) ?? (flipped ? 'b' : 'w');
+  enterTraining('guess', false); guesser.start(analysis, color);
+}
+/** Plays the selected review position against Stockfish. */
+function playFromHere() {
+  if (!game) return;
+  const position = game.positions[selected]; const label = $('#position-label').textContent ?? '';
+  enterTraining('play', false); player.open(position.fen, label);
+}
 $('#train-toggle').onclick = () => { if (trainingView) exitTraining(); else enterTraining('puzzles'); };
 document.querySelectorAll<HTMLButtonElement>('[data-train]').forEach(button => {
-  button.onclick = () => enterTraining(button.dataset.train as 'puzzles' | 'progress');
-  button.onkeydown = event => { if (['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); const next = trainingView === 'puzzles' ? 'progress' : 'puzzles'; enterTraining(next); $(`#tab-${next}`).focus(); } };
+  button.onclick = () => enterTraining(button.dataset.train as TrainView);
+  button.onkeydown = event => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault(); const step = event.key === 'ArrowRight' ? 1 : TRAIN_VIEWS.length - 1;
+    const next = TRAIN_VIEWS[(TRAIN_VIEWS.indexOf(trainingView ?? 'puzzles') + step) % TRAIN_VIEWS.length]; enterTraining(next); $(`#tab-${next}`).focus();
+  };
 });
 /** Analyses every listed game in turn (cached ones are reused) and feeds progress and puzzles. */
 async function analyzeAll() {
@@ -662,7 +763,7 @@ async function analyzeAll() {
       if (result) cached++;
       else {
         const { analyzeGame } = await loadAnalyzer(controller.signal);
-        engine ??= await createBrowserEngine(controller.signal);
+        engine ??= await createAnalysisPool(controller.signal);
         result = await analyzeGame(parsed, engine, depth, controller.signal, progress => {
           $<HTMLProgressElement>('#progress').value = (i + progress.done / progress.total) / games.length * 100;
           $('#progress-text').textContent = `${prefix} · ${Math.round(progress.done / progress.total * 100)}%`;

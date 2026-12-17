@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { UciEngine } from './uci';
+import { EnginePool, poolSize } from './pool';
 import type { Transport } from './types';
 
 export async function createBrowserEngine(signal?: AbortSignal): Promise<UciEngine> {
@@ -15,4 +16,14 @@ export async function createBrowserEngine(signal?: AbortSignal): Promise<UciEngi
     terminate: () => worker.terminate(),
   };
   return new UciEngine(transport);
+}
+
+/** Several engines for game analysis; the worker script is fetched once and then served from the HTTP cache. */
+export async function createAnalysisPool(signal?: AbortSignal): Promise<EnginePool> {
+  const mobile = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const engines: UciEngine[] = [];
+  try {
+    for (let i = 0; i < poolSize(undefined, mobile); i++) engines.push(await createBrowserEngine(signal));
+    const pool = new EnginePool(engines); await pool.init(); return pool;
+  } catch (error) { engines.forEach(engine => engine.dispose()); throw error; }
 }

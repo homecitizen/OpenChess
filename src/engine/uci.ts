@@ -74,6 +74,28 @@ export class UciEngine implements Engine {
       }, signal);
     } finally { this.busy = false; }
   }
+  /**
+   * A move to play against the user. `elo` uses Stockfish's calibrated UCI_Elo (1320–3190); below that,
+   * `skill` and `depth` weaken it further. The engine is put back to full strength afterwards.
+   */
+  async play(position: SearchPosition, strength: { elo?: number; skill?: number; depth?: number; movetime: number }, signal?: AbortSignal): Promise<string | undefined> {
+    if (this.busy) throw new Error(t('engine.concurrent'));
+    this.busy = true;
+    try {
+      await this.init();
+      const send = (command: string) => this.transport.send(command);
+      send('setoption name MultiPV value 1');
+      send(`setoption name UCI_LimitStrength value ${strength.elo ? 'true' : 'false'}`);
+      if (strength.elo) send(`setoption name UCI_Elo value ${strength.elo}`);
+      send(`setoption name Skill Level value ${strength.skill ?? 20}`);
+      send(`position fen ${position.initialFen}${position.moves.length ? ` moves ${position.moves.join(' ')}` : ''}`);
+      const move = await this.exchange(`go${strength.depth ? ` depth ${strength.depth}` : ''} movetime ${strength.movetime}`, line => line.startsWith('bestmove ') ? line.split(/\s+/)[1] ?? '' : undefined, signal);
+      return move && move !== '(none)' ? move : undefined;
+    } finally {
+      if (!this.dead) { this.transport.send('setoption name UCI_LimitStrength value false'); this.transport.send('setoption name Skill Level value 20'); }
+      this.busy = false;
+    }
+  }
   /** Reports every completed depth; aborting sends `stop` and keeps the worker alive. */
   async stream(position: SearchPosition, maxDepth: number, onUpdate: (evaluation: Evaluation) => void, signal: AbortSignal): Promise<void> {
     if (this.busy) throw new Error(t('engine.concurrent'));

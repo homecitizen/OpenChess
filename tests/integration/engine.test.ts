@@ -5,6 +5,7 @@ import { analyzeGame } from '../../src/analysis/analyze';
 import { Chess } from 'chess.js';
 import type { UciEngine } from '../../src/engine/uci';
 import { readFileSync } from 'node:fs';
+import { EnginePool } from '../../src/engine/pool';
 
 describe('Stockfish WASM real en Node', () => {
   let engine: UciEngine;
@@ -77,5 +78,25 @@ describe('Stockfish WASM real en Node', () => {
       setTimeout(() => controller.abort(), 20);
       await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
     } finally { separate.dispose(); }
+  });
+  it('un pool de motores da exactamente el mismo análisis que un solo motor', async () => {
+    const game = parseGame('1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3# 0-1');
+    const single = await analyzeGame(game, engine, 8);
+    const extra = createNodeEngine();
+    const pool = new EnginePool([createNodeEngine(), extra]);
+    try {
+      const parallel = await analyzeGame(game, pool, 8);
+      const fingerprint = (a: typeof single) => JSON.stringify({ p: a.positions.map(p => p.lines.map(l => [l.score, l.moves[0]])), m: a.moves.map(m => [m.category, m.loss]) });
+      expect(fingerprint(parallel)).toBe(fingerprint(single));
+    } finally { pool.dispose(); }
+  }, 120000);
+  it('juega con fuerza limitada y vuelve a fuerza completa', async () => {
+    const game = parseGame('1. e4 e5 *');
+    const move = await engine.play(game.positions[2], { skill: 0, depth: 1, movetime: 100 });
+    expect(() => new Chess(game.positions[2].fen).move(move!)).not.toThrow();
+    const limited = await engine.play(game.positions[2], { elo: 1500, movetime: 100 });
+    expect(() => new Chess(game.positions[2].fen).move(limited!)).not.toThrow();
+    const after = await engine.evaluate(game.positions[2], 8);
+    expect(after.lines).toHaveLength(3);
   });
 });
