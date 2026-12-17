@@ -148,7 +148,7 @@ export class PlayController {
       this.outcome = playResult(this.chess, this.color);
       if (this.outcome) this.finished();
     } catch (error) {
-      if (!controller.signal.aborted) this.host.view.querySelector('.play-status')!.textContent = error instanceof Error ? error.message : t('live.failed');
+      const note = this.host.view.querySelector('.play-status'); if (!controller.signal.aborted && note) note.textContent = error instanceof Error ? error.message : t('live.failed');
       return;
     } finally { if (this.thinking === controller) this.thinking = undefined; }
     if (this.active) this.render();

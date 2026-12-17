@@ -212,6 +212,8 @@ function startLive() {
   const update = () => { if (!controller.signal.aborted) renderVariation(); };
   const done = (async () => {
     await previous?.done;
+    // A training search may still be finishing on the shared engine.
+    await explorerQueue.catch(() => undefined);
     if (controller.signal.aborted) return;
     if (chess.isGameOver()) {
       const mate = chess.isCheckmate();
@@ -543,7 +545,7 @@ const repertoire = new RepertoireView({
   book: async () => (await import('./classification/openings')).openingFor,
   records: allRecords, cards: allCards, save: saveCards, remove: deleteCard,
   evaluate: fen => withExplorer(engine => { const legalMoves = new Chess(fen).moves().length; return legalMoves ? engine.evaluate({ initialFen: fen, moves: [], fen, legalMoves }, 16) : Promise.resolve(undefined); }),
-  play: (fen, label) => { enterTraining('play', false); player.open(fen, label); },
+  play: (fen, label) => { if (enterTraining('play', false)) player.open(fen, label); },
   error: message => showError(message),
 });
 const guesser = new GuessController({
@@ -568,8 +570,9 @@ async function recordTraining(result: Analysis): Promise<number | undefined> {
   try { if (result.game.headers.Event !== PLAY_EVENT) await saveRecord(buildRecord(result, color)); return await addPuzzles(extractPuzzles(result, color)); }
   catch { return undefined; }
 }
-function enterTraining(view: TrainView, showMenu = true) {
-  if (active) { status(t('status.wait')); return; }
+/** Opens a training section; false while an analysis runs (the caller must not start a mode then). */
+function enterTraining(view: TrainView, showMenu = true): boolean {
+  if (active) { status(t('status.wait')); return false; }
   if (!trainingView) {
     orientationBeforeTraining = flipped ? 'b' : 'w';
     live?.controller.abort(); variation = undefined; variationMoves = []; $('#variation').hidden = true;
@@ -581,11 +584,12 @@ function enterTraining(view: TrainView, showMenu = true) {
   for (const name of TRAIN_VIEWS) $(`#${viewId(name)}`).hidden = name !== view;
   stopModes(view);
   if (view === 'progress') { restoreReviewBoard(); void showProgress(); }
-  else if (!showMenu) return;
+  else if (!showMenu) return true;
   else if (view === 'puzzles') void showHub();
   else if (view === 'openings') void repertoire.open();
   else if (view === 'play') player.open();
-  else showGuessMenu();
+  else void showGuessMenu();
+  return true;
 }
 function restoreReviewBoard() { setOrientation(orientationBeforeTraining); playerStrip(); refreshBoard(); }
 function exitTraining(restore = true) {
@@ -657,7 +661,8 @@ function startRetry(ply: number) {
   const move = analysis.moves[ply - 1];
   const puzzle = extractPuzzles(analysis, move.color).find(p => p.ply === ply);
   if (!puzzle) return;
-  enterTraining('puzzles', false); retryReturn = ply;
+  if (!enterTraining('puzzles', false)) return;
+  retryReturn = ply;
   trainer.start([puzzle], { exitLabel: 'trainer.backGame' });
 }
 /** All of this game's errors (the user's, or both sides' if unknown) in game order. */
@@ -668,7 +673,8 @@ async function practiceGame() {
   let stored = new Map<string, TrainingPuzzle>();
   if (mine) { try { stored = new Map((await allPuzzles()).map(p => [p.id, p])); } catch { /* still playable without storage */ } }
   const ply = selected;
-  enterTraining('puzzles', false); retryReturn = ply;
+  if (!enterTraining('puzzles', false)) return;
+  retryReturn = ply;
   trainer.start(extracted.map(p => stored.get(p.id) ?? p), { exitLabel: 'trainer.backGame', showSchedule: !!mine, onResult: mine ? reviewResult(new Set(stored.keys())) : undefined });
 }
 async function openStoredGame(pgn: string, depth: number, ply = 0) {
@@ -722,18 +728,18 @@ async function guessRecord(record: GameRecord) {
   if (!cached) { exitTraining(false); void openStoredGame(record.pgn, record.depth); return; }
   try { loadPgn(cached.game.pgn, record.color); } catch (error) { showError((error as Error).message); return; }
   analysis = cached; selected = 0; render();
-  enterTraining('guess', false); guesser.start(cached, record.color);
+  if (enterTraining('guess', false)) guesser.start(cached, record.color);
 }
 function guessCurrent() {
   if (!analysis) return;
   const color = myColor(analysis.game.headers, myNames()) ?? (flipped ? 'b' : 'w');
-  enterTraining('guess', false); guesser.start(analysis, color);
+  if (enterTraining('guess', false)) guesser.start(analysis, color);
 }
 /** Plays the selected review position against Stockfish. */
 function playFromHere() {
   if (!game) return;
   const position = game.positions[selected]; const label = $('#position-label').textContent ?? '';
-  enterTraining('play', false); player.open(position.fen, label);
+  if (enterTraining('play', false)) player.open(position.fen, label);
 }
 $('#train-toggle').onclick = () => { if (trainingView) exitTraining(); else enterTraining('puzzles'); };
 document.querySelectorAll<HTMLButtonElement>('[data-train]').forEach(button => {
