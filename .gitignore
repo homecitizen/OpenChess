@@ -9,3 +9,9 @@ safari-project/
 .env*
 !.env.example
 .claude/
+# Personal data never goes to GitHub: exports, backups and imported games stay on this computer.
+private/
+*.openchess*.json
+*-backup.json
+*.pgn
+!examples/*.pgn
