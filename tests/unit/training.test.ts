@@ -14,7 +14,8 @@ import { buildRecord, keyMoments, myColor, openingFamily, progressStats, recomme
 import { PIECE_SETS } from '../../src/ui/appearance';
 import { EnginePool, poolSize } from '../../src/engine/pool';
 import type { Engine, SearchPosition } from '../../src/engine/types';
-import { bookMoves, cardsOnLine, deviations, gameTree, openingErrors, openingName, positionKey, suggestRepertoire, type Book } from '../../src/training/repertoire';
+import { bookMoves, cardsOnLine, deviations, gameTree, myOpenings, openingErrors, openingMoves, openingName, positionKey, suggestRepertoire, type Book } from '../../src/training/repertoire';
+import { fromChessCom, openingGames } from '../../src/training/library';
 import { LEVELS, levelFor, playPgn, playResult } from '../../src/training/play';
 import { guessGrade, POINTS } from '../../src/training/guess';
 
@@ -259,6 +260,29 @@ describe('opening repertoire', () => {
     expect(found.map(d => d.played.san)).toContain('Qh5');
     expect(found.find(d => d.played.san === 'Qh5')!.book.map(b => b.san)).toEqual(['Nf3']);
     expect(openingErrors(tree, 'w', book)[0].move).toMatchObject({ san: 'Qh5', errors: 2 });
+  });
+  it('imports chess.com games for the tree and summarises the user’s openings', () => {
+    const game = (white: string, black: string, result: [string, string], pgn: string, url: string) => ({ url, pgn, end_time: 1_765_000_000, time_class: 'blitz', rules: 'chess', white: { username: white, rating: 1200, result: result[0] }, black: { username: black, rating: 1250, result: result[1] } });
+    const pgn = '[Event "Live Chess"]\n[Link "https://www.chess.com/game/live/1"]\n\n1. e4 {[%clk 0:04:59.9]} 1... c5 {[%clk 0:04:58]} 2. Nf3 {[%clk 0:04:57]} 2... d6 1-0';
+    const won = fromChessCom(game('Tester', 'rival', ['win', 'resigned'], pgn, 'https://www.chess.com/game/live/1'), 'tester')!;
+    expect(won).toMatchObject({ color: 'w', result: 'win', opponent: 'rival', user: 'tester', date: '2025-12-06' });
+    expect(won.pgn).not.toContain('%clk');
+    expect(fromChessCom(game('rival', 'Tester', ['win', 'checkmated'], pgn, 'x'), 'tester')).toMatchObject({ color: 'b', result: 'loss' });
+    expect(fromChessCom(game('rival', 'Tester', ['repetition', 'repetition'], pgn, 'x'), 'tester')!.result).toBe('draw');
+    expect(fromChessCom(game('a', 'b', ['win', 'resigned'], pgn, 'x'), 'tester')).toBeUndefined();
+    expect(openingMoves(pgn)!.map(move => move.san)).toEqual(['e4', 'c5', 'Nf3', 'd6']);
+    expect(openingMoves('1.e4!? e5 (1... c5 2. Nf3) 2.Nf3 $1 Nc6 *')!.map(move => move.san)).toEqual(['e4', 'e5', 'Nf3', 'Nc6']);
+    expect(openingMoves('[FEN "7k/P7/8/8/8/8/6PP/6K1 w - - 0 1"]\n\n1. a8=Q+ *')).toBeUndefined();
+    // An analysed copy of the same game replaces the imported one.
+    const analysed = record(pgn, 'win');
+    expect(openingGames([analysed], [won, { ...won, id: 'other' }])).toHaveLength(2);
+    // Imported games count in the tree, but not against a move's error rate (they were never graded).
+    const tree = gameTree([...records, { ...won, pgn: '1. e4 e5 2. Qh5 Nc6 *' }, { ...won, pgn: '1. e4 e5 2. Qh5 Nc6 *' }], 'w');
+    const afterE5 = new Chess(); afterE5.move('e4'); afterE5.move('e5');
+    expect(tree.get(positionKey(afterE5.fen()))!.moves.get('d1h5')).toMatchObject({ games: 4, graded: 2, errors: 2 });
+    const stats = myOpenings(records, 'w', book);
+    expect(stats.map(o => [o.name, o.games, o.wins, o.draws, o.losses])).toEqual([["King's Pawn Game", 2, 0, 0, 2], ["King's Knight Opening", 1, 1, 0, 0], ['Sicilian Defense', 1, 0, 1, 0]]);
+    expect(stats.map(o => o.line.join(' '))).toEqual(['e2e4', 'e2e4 e7e5 g1f3', 'e2e4 c7c5']);
   });
 });
 

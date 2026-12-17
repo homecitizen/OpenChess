@@ -6,7 +6,7 @@ import successSound from './sounds/success.wav?url';
 import errorSound from './sounds/error.wav?url';
 import woodBoard from './boards/wood.svg?url';
 // Kaneo is the default set, so it ships with the page instead of flashing cburnett first.
-import './pieces/kaneo.css';
+import './pieces/staunton.css';
 /** Board colours, piece sets and sounds chosen by the user, stored in this browser. */
 const KEY = 'openchess-appearance';
 
@@ -18,18 +18,18 @@ export const BOARDS = {
 } as const satisfies Record<string, readonly [string, string]>;
 export type Board = keyof typeof BOARDS;
 
-/** Free piece sets (licences in THIRD_PARTY_NOTICES.md). Kaneo (default, inspired by chess.com's Neo) and cburnett ship with the page; the rest load on demand. */
-export const PIECE_SETS = ['kaneo', 'cburnett', 'merida', 'chessnut', 'fantasy', 'celtic', 'spatial', 'rhosgfx', 'mpchess', 'kiwen-suwi', 'firi', 'papercut', 'totoy'] as const;
+/** Free piece sets (licences in THIRD_PARTY_NOTICES.md). Staunton (default, CC0 shapes recoloured like a wooden tournament set) and cburnett ship with the page; the rest load on demand. */
+export const PIECE_SETS = ['staunton', 'kaneo', 'cburnett', 'merida', 'chessnut', 'fantasy', 'celtic', 'spatial', 'rhosgfx', 'mpchess', 'kiwen-suwi', 'firi', 'papercut', 'totoy'] as const;
 export type PieceSet = typeof PIECE_SETS[number];
 const loaders: Record<Exclude<PieceSet, 'cburnett'>, () => Promise<unknown>> = {
-  kaneo: () => Promise.resolve(), merida: () => import('./pieces/merida.css'), chessnut: () => import('./pieces/chessnut.css'), fantasy: () => import('./pieces/fantasy.css'),
+  staunton: () => Promise.resolve(), kaneo: () => import('./pieces/kaneo.css'), merida: () => import('./pieces/merida.css'), chessnut: () => import('./pieces/chessnut.css'), fantasy: () => import('./pieces/fantasy.css'),
   celtic: () => import('./pieces/celtic.css'), spatial: () => import('./pieces/spatial.css'), rhosgfx: () => import('./pieces/rhosgfx.css'),
   mpchess: () => import('./pieces/mpchess.css'), 'kiwen-suwi': () => import('./pieces/kiwen-suwi.css'), firi: () => import('./pieces/firi.css'),
   papercut: () => import('./pieces/papercut.css'), totoy: () => import('./pieces/totoy.css'),
 };
 
 export interface Appearance { board: Board; pieces: PieceSet; sound: boolean }
-const DEFAULT: Appearance = { board: 'green', pieces: 'kaneo', sound: true };
+const DEFAULT: Appearance = { board: 'wood', pieces: 'staunton', sound: true };
 
 export function readAppearance(): Appearance {
   try {

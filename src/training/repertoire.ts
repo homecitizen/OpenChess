@@ -1,6 +1,6 @@
-import { Chess, DEFAULT_POSITION, type Color } from 'chess.js';
+import { Chess, DEFAULT_POSITION, type Color, type Move } from 'chess.js';
 import type { Opening } from '../classification/openings';
-import type { GameRecord } from './insights';
+import type { TreeGame } from './library';
 import type { Review } from './puzzles';
 import { TRAINABLE } from './puzzles';
 
@@ -16,21 +16,42 @@ export interface RepertoireCard extends Review {
   id: string; color: Color; fen: string; line: string[]; move: string; san: string;
   opening?: string; source: 'games' | 'book' | 'engine' | 'manual';
 }
-export interface TreeMove { uci: string; san: string; games: number; points: number; decided: number; errors: number; loss: number; best?: string }
+/** `graded`: games where the move was graded by an analysis (imported games are not), the base for `errors`. */
+export interface TreeMove { uci: string; san: string; games: number; points: number; decided: number; graded: number; errors: number; loss: number; best?: string }
 export interface TreeNode { key: string; fen: string; line: string[]; ply: number; games: number; moves: Map<string, TreeMove> }
 export type Tree = Map<string, TreeNode>;
 
-const points = (record: GameRecord) => record.result === 'win' ? 1 : record.result === 'draw' ? 0.5 : record.result === 'loss' ? 0 : undefined;
+const points = (record: TreeGame) => record.result === 'win' ? 1 : record.result === 'draw' ? 0.5 : record.result === 'loss' ? 0 : undefined;
 
 /** Every opening position of the user's games with one colour, and what was played there (by both sides). */
-export function gameTree(records: GameRecord[], color: Color, maxPly = 24): Tree {
+/**
+ * The first moves of a PGN from the initial position, read straight from the move text (much faster than loading
+ * the whole game, which matters with hundreds of imported games). Undefined for games from a set-up position.
+ */
+const parsed = new Map<string, Move[] | undefined>();
+export function openingMoves(pgn: string, maxPly = 24): Move[] | undefined {
+  const cacheKey = `${maxPly}:${pgn}`;
+  if (parsed.has(cacheKey)) return parsed.get(cacheKey);
+  let result: Move[] | undefined;
+  const fen = /\[FEN "([^"]+)"\]/.exec(pgn)?.[1];
+  if (!fen || fen === DEFAULT_POSITION) {
+    let text = pgn.replace(/^\s*\[[^\]]*\]\s*$/gm, ' ').replace(/\{[^}]*\}/g, ' ').replace(/;[^\n]*/g, ' ');
+    while (/\([^()]*\)/.test(text)) text = text.replace(/\([^()]*\)/g, ' ');
+    const tokens = text.replace(/\$\d+/g, ' ').replace(/\d+\.+/g, ' ').split(/\s+/).filter(token => token && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(token));
+    const chess = new Chess(); result = [];
+    for (const token of tokens.slice(0, maxPly)) { try { result.push(chess.move(token.replace(/[!?]+$/, ''))); } catch { break; } }
+  }
+  if (parsed.size > 5000) parsed.clear();
+  parsed.set(cacheKey, result);
+  return result;
+}
+
+export function gameTree(records: TreeGame[], color: Color, maxPly = 24): Tree {
   const tree: Tree = new Map();
   for (const record of records) {
     if (record.color !== color) continue;
-    const chess = new Chess();
-    try { chess.loadPgn(record.pgn); } catch { continue; }
-    const history = chess.history({ verbose: true });
-    if (history[0] && history[0].before !== DEFAULT_POSITION) continue; // only games from the initial position
+    const history = openingMoves(record.pgn, maxPly);
+    if (!history) continue; // only games from the initial position
     const early = new Map((record.early ?? []).map(move => [move.ply, move]));
     const result = points(record); const line: string[] = [];
     for (const [i, move] of history.slice(0, maxPly).entries()) {
@@ -38,10 +59,11 @@ export function gameTree(records: GameRecord[], color: Color, maxPly = 24): Tree
       const node = tree.get(key) ?? { key, fen: move.before, line: [...line], ply: i, games: 0, moves: new Map() };
       node.games++; tree.set(key, node);
       const uci = move.from + move.to + (move.promotion ?? '');
-      const entry = node.moves.get(uci) ?? { uci, san: move.san, games: 0, points: 0, decided: 0, errors: 0, loss: 0 };
+      const entry = node.moves.get(uci) ?? { uci, san: move.san, games: 0, points: 0, decided: 0, graded: 0, errors: 0, loss: 0 };
       entry.games++;
       if (result !== undefined) { entry.points += result; entry.decided++; }
       const graded = early.get(i + 1);
+      if (record.early && move.color === color) entry.graded++;
       if (graded && move.color === color) {
         entry.loss += graded.loss;
         if ((TRAINABLE as string[]).includes(graded.category) || graded.category === 'inaccuracy') { entry.errors++; entry.best ??= graded.best; }
@@ -69,7 +91,7 @@ export function openingName(line: string[], book: Book): string | undefined {
   return name;
 }
 
-const bad = (move: TreeMove) => move.errors > 0 && move.errors * 2 >= move.games;
+const bad = (move: TreeMove) => move.errors > 0 && move.errors * 2 >= move.graded;
 /**
  * A starting repertoire from the user's games: at each of their turns the move they play most, unless it
  * usually turned out to be an error (then Stockfish's choice); every reply opponents actually played is followed.
@@ -139,3 +161,43 @@ export function cardsOnLine(cards: RepertoireCard[], color: Color, line: string[
   for (const move of line) { try { chess.move(move); } catch { break; } take(); }
   return result;
 }
+
+export interface OpeningStat {
+  name: string; line: string[]; games: number; wins: number; draws: number; losses: number;
+  variations: { name: string; line: string[]; games: number }[];
+}
+/**
+ * The openings the user plays with one colour, by family (the book name before the colon), most played first:
+ * results, the line where the family is first reached, and its most frequent named variations.
+ */
+export function myOpenings(games: TreeGame[], color: Color, book: Book, maxPly = 20): OpeningStat[] {
+  const families = new Map<string, OpeningStat & { lines: Map<string, number>; named: Map<string, { line: string[]; games: number }> }>();
+  for (const game of games) {
+    if (game.color !== color) continue;
+    const moves = openingMoves(game.pgn, maxPly);
+    if (!moves?.length) continue;
+    let name: string | undefined; let familyLine: string[] = []; let nameLine: string[] = []; const line: string[] = [];
+    for (const move of moves) {
+      line.push(move.from + move.to + (move.promotion ?? ''));
+      const found = book(move.after)?.name;
+      if (!found) continue;
+      if (!name || family(found) !== family(name)) familyLine = [...line];
+      if (found !== name) nameLine = [...line];
+      name = found;
+    }
+    if (!name) continue;
+    const key = family(name);
+    const entry = families.get(key) ?? { name: key, line: familyLine, games: 0, wins: 0, draws: 0, losses: 0, variations: [], lines: new Map(), named: new Map() };
+    entry.games++;
+    if (game.result === 'win') entry.wins++; else if (game.result === 'draw') entry.draws++; else if (game.result === 'loss') entry.losses++;
+    const lineKey = familyLine.join(' '); entry.lines.set(lineKey, (entry.lines.get(lineKey) ?? 0) + 1);
+    if (name !== key) { const variation = entry.named.get(name) ?? { line: nameLine, games: 0 }; variation.games++; entry.named.set(name, variation); }
+    families.set(key, entry);
+  }
+  return [...families.values()].map(({ lines, named, ...stat }) => ({
+    ...stat,
+    line: [...lines.entries()].sort((a, b) => b[1] - a[1])[0][0].split(' ').filter(Boolean),
+    variations: [...named.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.games - a.games).slice(0, 3),
+  })).sort((a, b) => b.games - a.games || a.name.localeCompare(b.name));
+}
+const family = (name: string) => name.split(':')[0].trim();

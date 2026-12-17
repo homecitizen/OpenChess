@@ -1,5 +1,12 @@
 # Decisions
 
+## Openings from chess.com, Staunton pieces and wood by default · 2026-12-17
+
+- Imported chess.com games (store `library`, training DB version 3) keep only the PGN without clock comments, colour, result, date and opponent. They feed the opening tree, the suggested repertoire and the "Your openings" summary, but are never analysed automatically: analysing hundreds of games would take hours. A move's error rate is errors over *graded* games, so unanalysed imports never hide an error habit. An analysed record of the same game (matched by the PGN `Link`) replaces the import.
+- The tree reads only the first moves of each PGN with a small move-text parser instead of `loadPgn`, cached by text: hundreds of games open instantly.
+- Openings are grouped by family, the ECO name before the colon, with the line where the family is first reached in most games.
+- Pieces: the user wanted pieces like their chess.com board (realistic, shaded Staunton). Every Lichess set in that style is NonCommercial, so the default is a CC0 Staunton set (kmar "meridian_shaded") recoloured ivory and charcoal with a tighter viewBox; the wood board is the default board. Kaneo stays as an option.
+
 ## Faster analysis, opening repertoire, play and guess the move · 2026-12-17
 
 - Speed: a pool of single-threaded engines (`src/engine/pool.ts`) analyses different positions at once; `analyzeGame` issues every search up front and classifies in order afterwards. Results are bit-identical to one engine because each search starts with `Clear Hash` and a fresh `position` (checked by an integration test and by comparing a full depth-16 analysis in the browser). Size: half the logical cores, at most 6 (each engine is about 40 MB), 2 on touch devices. Measured on 12 threads: 1 engine 44 s, 4 engines 22 s, 6 engines 18 s. Rejected: multi-threaded Stockfish (non-deterministic, needs cross-origin isolation that GitHub Pages cannot set), keeping the hash between positions (non-deterministic), shallower book moves (named lines are not always good) and a quick-then-deep two-pass review (grades would change under the reader).

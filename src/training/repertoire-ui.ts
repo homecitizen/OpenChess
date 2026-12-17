@@ -6,8 +6,9 @@ import type { ReviewBoard } from '../ui/board';
 import { escapeHtml as esc } from '../ui/dom';
 import { playSound } from '../ui/appearance';
 import type { GameRecord } from './insights';
+import { openingGames, type LibraryGame } from './library';
 import { INTERVALS, schedule } from './puzzles';
-import { bookMoves, cardId, cardsOnLine, deviations, gameTree, newCard, openingErrors, openingName, positionKey, START, suggestRepertoire, type Book, type RepertoireCard, type Tree } from './repertoire';
+import { bookMoves, cardId, cardsOnLine, deviations, gameTree, myOpenings, newCard, openingErrors, openingName, positionKey, START, suggestRepertoire, type Book, type OpeningStat, type RepertoireCard, type Tree } from './repertoire';
 
 export interface RepertoireHost {
   board: ReviewBoard;
@@ -15,6 +16,11 @@ export interface RepertoireHost {
   setup(color: Color): void;
   book(): Promise<Book>;
   records(): Promise<GameRecord[]>;
+  /** Games imported from chess.com (moves and results only). */
+  library(): Promise<LibraryGame[]>;
+  /** Downloads and stores the user's chess.com games of the last `months`; returns how many. */
+  importChessCom(user: string, months: number, progress: (month: string, games: number) => void): Promise<number>;
+  username(): string | undefined;
   cards(): Promise<RepertoireCard[]>;
   save(cards: RepertoireCard[]): Promise<void>;
   remove(id: string): Promise<void>;
@@ -39,6 +45,7 @@ export class RepertoireView {
   private color: Color = 'w'; private path: string[] = [];
   private book: Book = () => undefined; private trees: Record<Color, Tree> = { w: new Map(), b: new Map() };
   private cards: RepertoireCard[] = []; private records = 0;
+  private openings: Record<Color, OpeningStat[]> = { w: [], b: [] }; private imported = 0; private importUser = ''; private importing = ''; private importNote = '';
   private evaluation?: Evaluation; private evaluating = false;
   // Drill state
   private mode: 'explore' | 'drill' = 'explore';
@@ -46,13 +53,16 @@ export class RepertoireView {
   constructor(private host: RepertoireHost) {}
 
   async open() {
-    this.active = true; this.mode = 'explore';
+    this.active = true; this.mode = 'explore'; this.importNote = '';
     this.host.view.innerHTML = `<p class="idea">${esc(t('rep.loading'))}</p>`;
     try {
-      const [book, records, cards] = await Promise.all([this.host.book(), this.host.records(), this.host.cards()]);
+      const [book, records, cards, library] = await Promise.all([this.host.book(), this.host.records(), this.host.cards(), this.host.library()]);
       if (!this.active) return;
-      this.book = book; this.cards = cards; this.records = records.length;
-      this.trees = { w: gameTree(records, 'w'), b: gameTree(records, 'b') };
+      const all = openingGames(records, library);
+      this.book = book; this.cards = cards; this.records = all.length;
+      this.imported = library.length; this.importUser = library[0]?.user ?? '';
+      this.trees = { w: gameTree(all, 'w'), b: gameTree(all, 'b') };
+      this.openings = { w: myOpenings(all, 'w', book), b: myOpenings(all, 'b', book) };
       const games = (color: Color) => this.trees[color].get(positionKey(START))?.games ?? 0;
       if (!cards.some(card => card.color === this.color) && games(this.other()) > games(this.color)) this.color = this.other();
     } catch { this.host.error(t('error.indexedDb')); }
@@ -104,6 +114,19 @@ export class RepertoireView {
     const onLine = cardsOnLine(this.cards, this.color, this.path);
     const devs = this.path.length ? [] : deviations(this.trees[this.color], this.color, this.book, 6);
     const errors = this.path.length ? [] : openingErrors(this.trees[this.color], this.color, this.book, 5);
+    const openings = this.path.length ? [] : this.openings[this.color];
+    const openingRow = (o: OpeningStat, i: number) => {
+      const bar = (n: number, cls: string) => n ? `<span class="${cls}" style="flex:${n}"></span>` : '';
+      return `<button class="rep-opening-row" data-open="${i}"><span class="rep-opening-name"><strong>${esc(o.name)}</strong><small>${esc(numberedLine(START, o.line, 30))}${o.variations.length ? ` · ${esc(o.variations.map(v => v.name.split(':').slice(1).join(':').trim()).join(', '))}` : ''}</small></span>
+        <span class="rep-opening-stats"><span>${esc(t('rep.games', { count: o.games }))} · ${percent(o.wins + o.draws / 2, o.wins + o.draws + o.losses)}</span><span class="wdl" title="${esc(t('rep.wdl', { wins: o.wins, draws: o.draws, losses: o.losses }))}">${bar(o.wins, 'w')}${bar(o.draws, 'd')}${bar(o.losses, 'l')}</span></span></button>`;
+    };
+    const openingList = openings.length ? `<h3>${esc(t('rep.mine'))}</h3><div class="rep-list">${openings.slice(0, 6).map(openingRow).join('')}</div>${openings.length > 6 ? `<details class="rep-more"><summary>${esc(t('rep.moreOpenings', { count: openings.length - 6 }))}</summary><div class="rep-list">${openings.slice(6).map((o, i) => openingRow(o, i + 6)).join('')}</div></details>` : ''}` : '';
+    const user = this.importUser || this.host.username() || '';
+    const months = [3, 6, 12].map(n => `<option value="${n}"${n === 6 ? ' selected' : ''}>${esc(t('rep.months', { count: n }))}</option>`).join('') + `<option value="1200">${esc(t('rep.allMonths'))}</option>`;
+    const importBox = this.path.length ? '' : `<details class="rep-import"${this.imported && !this.importing && !this.importNote ? '' : ' open'}><summary>${esc(this.imported ? t('rep.imported', { count: this.imported, user: this.importUser }) : t('rep.importTitle'))}</summary>
+      <form id="rep-import-form" class="rep-import-form"><input id="rep-user" value="${esc(user)}" placeholder="${esc(t('rep.importUser'))}" aria-label="${esc(t('rep.importUser'))}" autocomplete="off" spellcheck="false" required${this.importing ? ' disabled' : ''}>
+      <select id="rep-months" aria-label="${esc(t('rep.importMonths'))}"${this.importing ? ' disabled' : ''}>${months}</select><button class="primary"${this.importing ? ' disabled' : ''}>${esc(this.imported ? t('rep.reimport') : t('rep.import'))}</button></form>
+      ${this.importing || this.importNote ? `<p class="status-inline" role="status">${esc(this.importing || this.importNote)}</p>` : ''}<p class="field-note">${esc(t('rep.importNote'))}</p></details>`;
     const colorButtons = (['w', 'b'] as const).map(c => `<button type="button" role="radio" data-rep-color="${c}" aria-checked="${this.color === c}">${c === 'w' ? '♔ ' + esc(t('rep.asWhite')) : '♚ ' + esc(t('rep.asBlack'))}</button>`).join('');
     const intro = !own.length
       ? root ? `<p class="idea">${esc(t('rep.buildIntro', { games: root }))}</p><button id="rep-build" class="primary full">${esc(t('rep.build'))}</button>`
@@ -119,7 +142,9 @@ export class RepertoireView {
     const engineBox = this.evaluation?.fen === fen ? '' : `<button id="rep-eval" class="quiet"${this.evaluating ? ' disabled' : ''}>${esc(this.evaluating ? t('rep.evaluating') : t('rep.evaluate'))}</button>`;
     view.innerHTML = `<div class="segmented" role="radiogroup" aria-label="${esc(t('rep.color'))}">${colorButtons}</div>
       <p class="rep-summary">${esc(t('rep.summary', { moves: own.length, due, games: root }))}</p>
+      ${importBox}
       ${intro}
+      ${openingList}
       <div class="rep-node">
         <div class="rep-path"><button id="rep-start" class="quiet" title="${esc(t('rep.startTitle'))}"${this.path.length ? '' : ' disabled'}>⟲</button><button id="rep-back" class="quiet" title="${esc(t('rep.backTitle'))}"${this.path.length ? '' : ' disabled'}>←</button><span>${esc(this.path.length ? lineOf(this.path) : t('rep.startPosition'))}</span></div>
         ${name ? `<p class="rep-opening">${esc(name)}</p>` : ''}
@@ -137,6 +162,8 @@ export class RepertoireView {
     view.querySelectorAll<HTMLElement>('[data-remove]').forEach(b => b.onclick = () => void this.removeAt(fen));
     view.querySelectorAll<HTMLElement>('[data-dev]').forEach(b => b.onclick = () => this.explore(devs[Number(b.dataset.dev)].line));
     view.querySelectorAll<HTMLElement>('[data-err]').forEach(b => b.onclick = () => this.explore(errors[Number(b.dataset.err)].line));
+    view.querySelectorAll<HTMLElement>('[data-open]').forEach(b => b.onclick = () => this.explore(openings[Number(b.dataset.open)].line));
+    view.querySelector<HTMLFormElement>('#rep-import-form')?.addEventListener('submit', event => { event.preventDefault(); void this.importGames(view.querySelector<HTMLInputElement>('#rep-user')!.value, Number(view.querySelector<HTMLSelectElement>('#rep-months')!.value)); });
     on('#rep-start', () => this.explore([]));
     on('#rep-back', () => this.explore(this.path.slice(0, -1)));
     on('#rep-build', () => void this.build(false));
@@ -174,6 +201,18 @@ export class RepertoireView {
     await this.persist(async () => { await this.host.save(fresh); const ids = new Set(fresh.map(c => c.id)); this.cards = [...this.cards.filter(c => !ids.has(c.id)), ...fresh]; });
     this.render();
     this.host.view.querySelector('.rep-summary')?.insertAdjacentHTML('afterend', `<p class="status-inline">${esc(t('rep.built', { count: fresh.length }))}</p>`);
+  }
+  private async importGames(user: string, months: number) {
+    if (this.importing) return;
+    this.importNote = ''; this.importing = t('rep.importStart'); this.render();
+    try {
+      const count = await this.host.importChessCom(user, months, (month, games) => { this.importing = t('rep.importing', { month, count: games }); if (this.active && this.mode === 'explore' && !this.path.length) this.render(); });
+      this.importing = '';
+      if (!this.active) return;
+      await this.open();
+      this.importNote = t('rep.importDone', { count });
+    } catch (error) { this.importing = ''; this.importNote = error instanceof Error ? error.message : t('live.failed'); }
+    if (this.active && this.mode === 'explore') this.render();
   }
   private async persist(work: () => Promise<void>) { try { await work(); } catch { this.host.error(t('error.indexedDb')); } }
 

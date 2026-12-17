@@ -24,6 +24,33 @@ for (const set of [...SETS, 'kaneo']) {
   await writeFile(new URL(`${set.toLowerCase()}.css`, out), `/* ${set} piece set from ${origin}. Licence: THIRD_PARTY_NOTICES.md */\n${rules.join('\n')}\n`);
   console.log(`${set}: ${rules.length} pieces`);
 }
+// Staunton: kmar/chess_svg_piece_sets "meridian_shaded" (CC0), recoloured like a wooden tournament set:
+// ivory white pieces and charcoal black ones with a soft highlight.
+const STAUNTON_REVISION = process.env.STAUNTON_REVISION ?? 'af40ea51e87eddee1ae7ee35ae312893a1271233';
+const IVORY = { '#ffffff': '#fffaf0', '#fefdfd': '#fffaf0', '#fdfbfb': '#fffaf0', '#cdcdcd': '#ecdfc6', '#989898': '#bfae90', '#000000': '#2a2622' };
+const CHARCOAL = { '#ffffff': '#b4aea6', '#cdcdcd': '#8f8982', '#989898': '#6e6862' };
+export function recolour(svg, color) {
+  const map = color === 'w' ? IVORY : CHARCOAL;
+  // A tighter viewBox (the drawings have a wide margin) makes the pieces fill the square like most sites' sets.
+  let out = svg.replace(/<svg\b/, '<svg viewBox="2 1.5 60 60"').replace(/#(?:[0-9a-f]{6})\b/gi, hex => map[hex.toLowerCase()] ?? hex);
+  if (color === 'b') {
+    out = out.replace(/fill:#000000/g, 'fill:url(#stauntonBody)').replace(/stroke:#000000/g, 'stroke:#161412')
+      .replace(/<svg([^>]*)>/, (open) => `${open}<defs><linearGradient id="stauntonBody" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#625d58"/><stop offset="0.4" stop-color="#3d3936"/><stop offset="1" stop-color="#1f1d1b"/></linearGradient></defs>`);
+  }
+  return out;
+}
+{
+  const rules = [];
+  for (const color of ['w', 'b']) for (const [letter, role] of Object.entries(ROLES)) {
+    const url = `https://raw.githubusercontent.com/kmar/chess_svg_piece_sets/${STAUNTON_REVISION}/meridian_shaded/${color}${letter.toLowerCase()}.svg`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+    const svg = Buffer.from(recolour(await response.text(), color)).toString('base64');
+    rules.push(`.pieces-staunton .cg-wrap piece.${role}.${color === 'w' ? 'white' : 'black'}{background-image:url('data:image/svg+xml;base64,${svg}')}`);
+  }
+  await writeFile(new URL('staunton.css', out), `/* staunton piece set: kmar/chess_svg_piece_sets@${STAUNTON_REVISION} meridian_shaded (CC0), recoloured. Licence: THIRD_PARTY_NOTICES.md */\n${rules.join('\n')}\n`);
+  console.log(`staunton: ${rules.length} pieces`);
+}
 const board = await fetch(`${KANEO}/boards/8x8_wood.svg`);
 if (!board.ok) throw new Error(`wood board: HTTP ${board.status}`);
 await mkdir(new URL('../src/ui/boards/', import.meta.url), { recursive: true });

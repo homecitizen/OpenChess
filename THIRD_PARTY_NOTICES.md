@@ -12,7 +12,8 @@ OpenChess: GPL-3.0-or-later. Copyright (c) 2026 OpenChess contributors.
 **Puzzle database:** themed exercises are a selection of 3,166 puzzles from the Lichess puzzle database (https://database.lichess.org/#puzzles), released under CC0. Selection criteria, source date and row format in src/data/puzzles-source.json; regenerate with `npm run update:puzzles` (scripts/prepare-puzzles.mjs).
 
 **Piece sets** (copied from lichess-org/lila at the revision pinned in scripts/prepare-pieces.mjs, inlined as CSS in src/ui/pieces/; only sets without a NonCommercial clause):
-- kaneo (default; inspired by chess.com's Neo, an independent drawing) and the wood board texture: Kadagaden (Ka-hu), Kadagaden/chess-pieces (https://github.com/Kadagaden/chess-pieces) at the revision pinned in the same script, CC BY 4.0. Only the board SVG's fixed width and height are removed so it stretches; the pieces are unmodified.
+- staunton (default): Martin Sedlák, kmar/chess_svg_piece_sets (https://github.com/kmar/chess_svg_piece_sets), "meridian_shaded" at the revision pinned in scripts/prepare-pieces.mjs, CC0 1.0. Modified: recoloured (ivory and charcoal) and given a tighter viewBox.
+- kaneo (inspired by chess.com's Neo, an independent drawing) and the wood board texture (the default board): Kadagaden (Ka-hu), Kadagaden/chess-pieces (https://github.com/Kadagaden/chess-pieces) at the revision pinned in the same script, CC BY 4.0. Only the board SVG's fixed width and height are removed so it stretches; the pieces are unmodified.
 - merida: Armando Hernandez Marroquin, GPLv2+.
 - chessnut: Alexis Luengas (https://github.com/LexLuengas/chessnut-pieces), Apache 2.0.
 - fantasy, spatial, celtic: Maurizio Monge (https://github.com/maurimo/chess-art), MIT.
@@ -30,4 +31,4 @@ CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ — the SVGs are unmodif
 
 The app's classification icons, colors and interface are original text/CSS; it is not affiliated with or endorsed by Chess.com or Lichess.
 
-The wood board (`src/ui/wood-board.svg`) is an original procedural SVG texture. The review layout and charcoal/green palette follow the user's visual references; no Chess.com board texture, proprietary pieces, coach illustration, logo or player avatars are bundled.
+The review layout and charcoal/green palette follow the user's visual references; no Chess.com board texture, proprietary pieces, coach illustration, logo or player avatars are bundled.

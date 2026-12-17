@@ -23,7 +23,8 @@ import { formatClock, formatSpent, inTimeTrouble, moveTimes, parseTimeControl, r
 import { PHASES, gamePhases, phaseAccuracy } from './training/phases';
 import { extractPuzzles, pickThemed, puzzleStats, schedule, themePuzzle, trainingQueue, updateRating, TRAINABLE, type PuzzleRow, type TrainingPuzzle } from './training/puzzles';
 import { buildRecord, keyMoments, myColor, progressStats, recommendations, recommendedThemes, sortRecords, THEMES, type GameRecord, type Theme } from './training/insights';
-import { addPuzzles, allCards, allPuzzles, allRecords, clearTraining, deleteCard, saveCards, savePuzzle, saveRecord } from './training/store';
+import { addPuzzles, allCards, allLibrary, allPuzzles, allRecords, clearTraining, deleteCard, saveCards, saveLibrary, savePuzzle, saveRecord } from './training/store';
+import { fetchChessComGames } from './training/library';
 import { PLAY_EVENT, PlayController } from './training/play';
 import { GuessController } from './training/guess';
 import { RepertoireView } from './training/repertoire-ui';
@@ -543,7 +544,13 @@ const repertoire = new RepertoireView({
   board, view: $('#openings-view'),
   setup: color => setStrip(color, color === 'w' ? t('play.you') : t('rep.opponent'), color === 'b' ? t('play.you') : t('rep.opponent')),
   book: async () => (await import('./classification/openings')).openingFor,
-  records: allRecords, cards: allCards, save: saveCards, remove: deleteCard,
+  records: allRecords, cards: allCards, save: saveCards, remove: deleteCard, library: allLibrary,
+  username: () => rememberedPlayer() ?? myNames()[0],
+  importChessCom: async (user, months, progress) => {
+    const games = await fetchChessComGames(user, months, undefined, progress);
+    await saveLibrary(games); if (!rememberedPlayer()) rememberPlayer(user);
+    return games.length;
+  },
   evaluate: fen => withExplorer(engine => { const legalMoves = new Chess(fen).moves().length; return legalMoves ? engine.evaluate({ initialFen: fen, moves: [], fen, legalMoves }, 16) : Promise.resolve(undefined); }),
   play: (fen, label) => { if (enterTraining('play', false)) player.open(fen, label); },
   error: message => showError(message),

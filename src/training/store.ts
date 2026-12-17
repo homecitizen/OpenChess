@@ -2,12 +2,14 @@ import { openDB, type IDBPDatabase } from 'idb';
 import type { TrainingPuzzle } from './puzzles';
 import type { GameRecord } from './insights';
 import type { RepertoireCard } from './repertoire';
+import type { LibraryGame } from './library';
 
 /** Training data lives apart from the analysis cache, so "Clear cache" never erases the user's progress. */
 const DB = 'openchess-training';
-const database = () => openDB(DB, 2, { upgrade(db, oldVersion) {
+const database = () => openDB(DB, 3, { upgrade(db, oldVersion) {
   if (oldVersion < 1) { db.createObjectStore('puzzles', { keyPath: 'id' }); db.createObjectStore('games', { keyPath: 'id' }); }
   if (oldVersion < 2) db.createObjectStore('repertoire', { keyPath: 'id' });
+  if (oldVersion < 3) db.createObjectStore('library', { keyPath: 'id' });
 } });
 async function use<T>(work: (db: IDBPDatabase) => Promise<T>): Promise<T> { const db = await database(); try { return await work(db); } finally { db.close(); } }
 
@@ -28,9 +30,14 @@ export function saveCards(cards: RepertoireCard[]): Promise<void> {
   return use(async db => { const tx = db.transaction('repertoire', 'readwrite'); for (const card of cards) await tx.store.put(card); await tx.done; });
 }
 export function deleteCard(id: string): Promise<void> { return use(async db => { await db.delete('repertoire', id); }); }
+/** Games imported from chess.com for the opening tree (no analysis). */
+export function allLibrary(): Promise<LibraryGame[]> { return use(db => db.getAll('library') as Promise<LibraryGame[]>); }
+export function saveLibrary(games: LibraryGame[]): Promise<void> {
+  return use(async db => { const tx = db.transaction('library', 'readwrite'); for (const game of games) await tx.store.put(game); await tx.done; });
+}
 export function clearTraining(): Promise<void> {
   return use(async db => {
-    const tx = db.transaction(['puzzles', 'games', 'repertoire'], 'readwrite');
-    await Promise.all(['puzzles', 'games', 'repertoire'].map(name => tx.objectStore(name as 'puzzles').clear())); await tx.done;
+    const tx = db.transaction(['puzzles', 'games', 'repertoire', 'library'], 'readwrite');
+    await Promise.all(['puzzles', 'games', 'repertoire', 'library'].map(name => tx.objectStore(name as 'puzzles').clear())); await tx.done;
   });
 }

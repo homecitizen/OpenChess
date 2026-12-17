@@ -52,7 +52,7 @@ test('entrena con tus errores, ejercicios por tema, progreso y apariencia', asyn
   await page.getByRole('button', { name: 'Pista' }).click();
   await expect(page.locator('#puzzle-view')).toContainText('Mueve tu');
   await page.getByRole('button', { name: 'Ver solución' }).click();
-  await expect(page.locator('#puzzle-view')).toContainText('Volverá dentro de unos minutos.');
+  await expect(page.locator('#puzzle-view')).toContainText('volverá en unos 10 minutos para repasarlo.');
   // After the puzzle the position stays playable and Stockfish answers.
   await expect(page.locator('#puzzle-view')).toContainText('Sigue jugando desde aquí');
   const box = (await page.locator('#board').boundingBox())!;
@@ -84,15 +84,16 @@ test('entrena con tus errores, ejercicios por tema, progreso y apariencia', asyn
   await expect(page.locator('#training')).toBeHidden();
 
   // Appearance: board colours and a lazily loaded piece set, kept after reload.
-  await expect(page.locator('.board-shell')).toHaveClass(/pieces-kaneo/);
+  await expect(page.locator('.board-shell')).toHaveClass(/pieces-staunton/);
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--board-image'))).toMatch(/^url\(/);
   await page.getByRole('button', { name: 'Apariencia' }).click();
-  await page.getByRole('radio', { name: 'Madera' }).click();
+  await page.getByRole('radio', { name: 'Verde' }).click();
   await page.getByRole('radio', { name: 'merida' }).click();
   await expect(page.locator('.board-shell')).toHaveClass(/pieces-merida/);
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(page.locator('.board-shell')).toHaveClass(/pieces-merida/);
-  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--board-image'))).toMatch(/^url\(/);
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--board-image'))).toBe('none');
   const image = await page.locator('#board piece.knight.white').first().evaluate(e => getComputedStyle(e).backgroundImage);
   expect(image).toContain('data:image/svg+xml');
   await page.setViewportSize({ width: 390, height: 844 });
