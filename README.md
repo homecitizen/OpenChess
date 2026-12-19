@@ -79,13 +79,13 @@ All classification thresholds live in [`src/classification/config.ts`](src/class
 | Blunder | Loss >20 pp. |
 | Mistake | Loss >10 and ≤20 pp. |
 | Inaccuracy | Loss >5 and ≤10 pp; also a missed forced mate while keeping a large advantage. |
-| Brilliant | Loss ≤2 pp; an accepted and sustained sacrifice of at least 2 material points in the PV, compensation ≥45%, and the second alternative is not already trivially winning (90%). |
+| Brilliant | Loss ≤2 pp; a sacrifice of at least 2 material points (a piece given up in the PV, or left capturable when taking it loses), compensation ≥45%, and the best other move is not already trivially winning (90%). |
 | Great | Engine's first choice with a gap ≥12 pp over the second and a change of result band (25%/75%) or the only move keeping a mate. Requires an alternative: a forced legal move is not enough. |
 | Best | Remaining engine first choice. |
 | Excellent | Another move with loss ≤2 pp. |
 | Good | Another move with loss ≤5 pp. |
 
-A “real sacrifice” requires the line to accept material within the first four plies and the deficit to persist after the sacrificing side's reply, or to end in mate. An exchange with an immediate recapture, a merely attacked piece and a bad move do not count. To avoid excluding sacrifices that **uncover** a mate, the trivial advantage is checked on the second choice, not on the mate of the move found. This is still conservative: a sacrifice the engine declines, or that falls outside its PV, may not get the label.
+A sacrifice is either **accepted** (the line captures material within the first four plies and the deficit persists after the sacrificing side's reply, or ends in mate) or **offered** (after the move a knight, bishop, rook or queen can be won by a static exchange, so the opponent could take it but the engine's evaluation shows that taking it loses). Its size is measured against the safest legal move, so saving one piece from a fork or a pin while another is lost anyway is not a sacrifice. An exchange with an immediate recapture and a bad move do not count. To avoid excluding sacrifices that **uncover** a mate, the trivial advantage is checked on the best move other than the one played, not on the mate of the move found.
 
 The [`src/data/eco.json`](src/data/eco.json) database contains **7,982 positions from 3,865 openings** from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), under CC0. It recognizes FENs, prefixes and transpositions. It is generated outside the browser; intermediate positions inherit the name of the opening already reached, not of a later variation. The exact revision and provenance are in `src/data/eco-source.json`. Neither the build nor the app queries any opening service. To update deliberately: `npm run update:openings`; to reproduce, set `OPENINGS_REVISION` to that file's SHA. Names from this source are in English. Not every theoretical move is in the database, and the engine may reject dubious lines.
 

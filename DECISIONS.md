@@ -1,5 +1,13 @@
 # Decisions
 
+## Brilliant moves closer to chess.com · rules version 4 · 2026-12-19
+
+- The user saw many moves marked Brilliant on chess.com that OpenChess did not mark. The main cause: we only counted a sacrifice the engine's line *accepts*. chess.com counts "a good piece sacrifice" also when the piece is left hanging and taking it loses, which the engine's line never shows because it declines the capture.
+- A sacrifice is now also *offered*: after the move, a static exchange (legal captures only, cheapest attacker first, via chess.js) wins at least 2 points from a knight, bishop, rook or queen. Taking it must really be bad, and that already follows from the move's evaluation (loss ≤2 pp and ≥45% after it).
+- Both kinds are measured against the safest legal move, so escaping a fork or a pin with one piece is not a sacrifice. This also removes an older false positive of the accepted-sacrifice rule.
+- "Not already winning without it" now uses the best line whose first move differs from the played move, instead of always the second line.
+- This supersedes "moving a piece to an attacked square is not enough" below; a piece that is merely attacked still is not enough, the exchange must lose material. Grades change, so the rules version (part of the analysis cache key) goes from 3 to 4: cached analyses are recomputed.
+
 ## Openings from chess.com, Staunton pieces and wood by default · 2026-12-17
 
 - Imported chess.com games (store `library`, training DB version 3) keep only the PGN without clock comments, colour, result, date and opponent. They feed the opening tree, the suggested repertoire and the "Your openings" summary, but are never analysed automatically: analysing hundreds of games would take hours. A move's error rate is errors over *graded* games, so unanalysed imports never hide an error habit. An analysed record of the same game (matched by the PGN `Link`) replaces the import.

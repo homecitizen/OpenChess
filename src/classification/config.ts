@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 /** All tunable grading thresholds live here. Units: percentage points of win probability. */
 export const CONFIG = {
-  version: 3,
+  version: 4,
   // Chess.com expected-points bands: 0.02 / 0.05 / 0.10 / 0.20.
   loss: { excellent: 2, good: 5, inaccuracy: 10, mistake: 20 },
   great: { gap: 12, winning: 75, losing: 25 },

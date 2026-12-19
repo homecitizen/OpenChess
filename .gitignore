@@ -15,3 +15,6 @@ private/
 *-backup.json
 *.pgn
 !examples/*.pgn
+
+# Graphify knowledge graph (generated)
+graphify-out/

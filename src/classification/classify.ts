@@ -4,7 +4,7 @@ import type { EngineLine, Evaluation, Score } from '../engine/types';
 import { CONFIG, type Category } from './config';
 import { moveAccuracy, winLoss, winPercent } from './accuracy';
 import { openingFor, type Opening } from './openings';
-import { sacrificeEvidence } from './sacrifice';
+import { sacrificeSize } from './sacrifice';
 
 export interface ClassificationInput {
   before: Evaluation; afterFen: string; played: EngineLine; move: string; color: Color;
@@ -35,12 +35,14 @@ export function classify(input: ClassificationInput): Grade {
   if (loss > CONFIG.loss.mistake) return result('blunder', 'reason.blunder');
   if (loss > CONFIG.loss.inaccuracy) return result('mistake', 'reason.mistake');
   if (loss > CONFIG.loss.good) return result('inaccuracy', 'reason.inaccuracy');
-  const sacrifice = sacrificeEvidence(before.fen, move, played.moves);
   const second = before.lines[1];
-  const alternativeWin = second ? winPercent(second.score, color) : 100;
-  if (loss <= CONFIG.brilliant.maxLoss && sacrifice >= CONFIG.brilliant.minSacrifice
-    && alternativeWin < CONFIG.brilliant.maxBeforeWin && winPercent(played.score, color) >= CONFIG.brilliant.minAfterWin)
-    return result('brilliant', 'reason.brilliant', sacrifice);
+  // "You should not be completely winning even if you didn't find the move": the best line that is not the played move.
+  const alternative = before.lines.find(l => l.moves[0] !== move);
+  const alternativeWin = alternative ? winPercent(alternative.score, color) : 100;
+  if (loss <= CONFIG.brilliant.maxLoss && alternativeWin < CONFIG.brilliant.maxBeforeWin && winPercent(played.score, color) >= CONFIG.brilliant.minAfterWin) {
+    const sacrifice = sacrificeSize(before.fen, move, played.moves);
+    if (sacrifice >= CONFIG.brilliant.minSacrifice) return result('brilliant', 'reason.brilliant', sacrifice);
+  }
   const bestWin = winPercent(best.score, color);
   const secondWin = second ? winPercent(second.score, color) : bestWin;
   const changesOutcome = (bestWin >= CONFIG.great.winning && secondWin < CONFIG.great.winning)
