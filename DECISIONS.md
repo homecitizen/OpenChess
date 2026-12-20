@@ -1,5 +1,10 @@
 # Decisions
 
+## Convert your advantage · training DB version 4 · 2026-12-20
+
+- The user's games show many won positions thrown away. Each analysed game of theirs that they drew or lost gives at most one drill: the first position, with them to move, where their win% is at least 80 (about +3.8), provided a later position falls to 60% or less. A position that stays winning to the end (a loss on time, say) is not a drill. It is played out against Stockfish at the chosen level with no take-backs; only a win counts, scheduled with the same Leitner boxes as puzzles. Drills live in their own store (`conversions`) and are only created when a game is analysed, because records do not keep evaluations.
+- Reference projects read, none copied: WintrChess (GPL-3.0, compatible, useful later for brilliant moves), Lichess `lila` (AGPL, its practice goals inspired "win this position"), freechess (CC BY-NC-SA, excluded) and ChessLens (no licence file, ideas only).
+
 ## Brilliant moves closer to chess.com · rules version 4 · 2026-12-19
 
 - The user saw many moves marked Brilliant on chess.com that OpenChess did not mark. The main cause: we only counted a sacrifice the engine's line *accepts*. chess.com counts "a good piece sacrifice" also when the piece is left hanging and taking it loses, which the engine's line never shows because it declines the capture.

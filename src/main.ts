@@ -23,7 +23,8 @@ import { formatClock, formatSpent, inTimeTrouble, moveTimes, parseTimeControl, r
 import { PHASES, gamePhases, phaseAccuracy } from './training/phases';
 import { extractPuzzles, pickThemed, puzzleStats, schedule, themePuzzle, trainingQueue, updateRating, TRAINABLE, type PuzzleRow, type TrainingPuzzle } from './training/puzzles';
 import { buildRecord, keyMoments, myColor, progressStats, recommendations, recommendedThemes, sortRecords, THEMES, type GameRecord, type Theme } from './training/insights';
-import { addPuzzles, allCards, allLibrary, allPuzzles, allRecords, clearTraining, deleteCard, saveCards, saveLibrary, savePuzzle, saveRecord } from './training/store';
+import { extractConversion } from './training/conversion';
+import { addConversion, addPuzzles, allCards, allConversions, allLibrary, allPuzzles, allRecords, clearTraining, deleteCard, saveCards, saveConversion, saveLibrary, savePuzzle, saveRecord } from './training/store';
 import { fetchChessComGames } from './training/library';
 import { PLAY_EVENT, PlayController } from './training/play';
 import { GuessController } from './training/guess';
@@ -539,6 +540,8 @@ const player = new PlayController({
   analyze: (pgn, color) => { exitTraining(false); try { loadPgn(pgn, color); } catch (error) { showError((error as Error).message); return; } void analyze(); },
   me: () => myNames()[0] ?? t('play.you'),
   rating: () => startingRating,
+  conversions: allConversions, saveConversion,
+  openGame: (pgn, depth, ply) => { exitTraining(false); void openStoredGame(pgn, depth, ply); },
 });
 const repertoire = new RepertoireView({
   board, view: $('#openings-view'),
@@ -574,7 +577,13 @@ async function recordTraining(result: Analysis): Promise<number | undefined> {
   const color = myColor(result.game.headers, myNames());
   if (!color) return undefined;
   // Games against Stockfish feed puzzles but not the progress statistics.
-  try { if (result.game.headers.Event !== PLAY_EVENT) await saveRecord(buildRecord(result, color)); return await addPuzzles(extractPuzzles(result, color)); }
+  try {
+    if (result.game.headers.Event !== PLAY_EVENT) {
+      await saveRecord(buildRecord(result, color));
+      const drill = extractConversion(result, color); if (drill) await addConversion(drill);
+    }
+    return await addPuzzles(extractPuzzles(result, color));
+  }
   catch { return undefined; }
 }
 /** Opens a training section; false while an analysis runs (the caller must not start a mode then). */

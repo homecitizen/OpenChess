@@ -5,6 +5,8 @@ import { numberedLine } from '../chess/game';
 import type { ReviewBoard } from '../ui/board';
 import { escapeHtml as esc } from '../ui/dom';
 import { playSound } from '../ui/appearance';
+import { schedule, trainingQueue } from './puzzles';
+import { scoreText, type Conversion } from './conversion';
 
 /**
  * Ten levels. From level 4 up Stockfish's own UCI_Elo calibration is used; below its 1320 floor the search is
@@ -59,6 +61,11 @@ export interface PlayHost {
   analyze(pgn: string, color: Color): void;
   me(): string;
   rating(): number;
+  /** Winning positions the user did not convert (from their analysed games). */
+  conversions(): Promise<Conversion[]>;
+  saveConversion(drill: Conversion): Promise<void>;
+  /** Reopens the game a drill comes from, at its move. */
+  openGame(pgn: string, depth: number, ply: number): void;
 }
 interface Saved { level: number; color: Color | 'random' }
 const KEY = 'openchess-play';
@@ -73,11 +80,13 @@ export class PlayController {
   private thinking?: AbortController; private outcome?: Result | 'resigned'; private playing = false;
   /** The engine search in flight. Searches are short and never cancelled (that would kill the worker): a stale reply is ignored. */
   private search?: Promise<unknown>;
+  /** The "convert your advantage" drill being played, if any: no take-backs, and the result is scheduled. */
+  private drill?: Conversion; private drillScored = false;
   constructor(private host: PlayHost) {}
 
   /** Shows the setup; `fen` starts from a position of a game. */
   open(fen?: string, label = '') {
-    this.stop(); this.active = true; this.playing = false;
+    this.stop(); this.active = true; this.playing = false; this.drill = undefined;
     this.start = fen ?? DEFAULT_POSITION; this.startLabel = fen ? label : '';
     const saved = load();
     this.level = saved.level && saved.level >= 1 && saved.level <= LEVELS.length ? saved.level : levelFor(this.host.rating());
@@ -98,19 +107,46 @@ export class PlayController {
       <h3><label for="play-level">${esc(t('play.level'))}</label> <span id="play-level-label" class="level-label"></span></h3>
       <input id="play-level" type="range" min="1" max="${LEVELS.length}" value="${this.level}"/>
       <p class="field-note">${esc(t('play.levelNote'))}</p>
-      <button id="play-start" class="primary full big">${esc(t('play.start'))}</button></div>`;
+      <button id="play-start" class="primary full big">${esc(t('play.start'))}</button>
+      ${this.startLabel ? '' : `<section class="convert-list"><h3>${esc(t('convert.title'))}</h3><p class="field-note">${esc(t('convert.intro'))}</p><div id="convert-items" class="rep-list"><p class="idea">${esc(t('rep.loading'))}</p></div></section>`}</div>`;
     const label = () => { view.querySelector('#play-level-label')!.textContent = this.levelText(); };
     label();
     view.querySelector<HTMLInputElement>('#play-level')!.oninput = event => { this.level = Number((event.target as HTMLInputElement).value); label(); };
     view.querySelectorAll<HTMLElement>('[data-color]').forEach(button => button.onclick = () => { this.choice = button.dataset.color as Color | 'random'; this.renderSetup(); });
     view.querySelector('#play-start')!.addEventListener('click', () => this.begin());
+    if (!this.startLabel) void this.renderDrills();
+  }
+
+  /** The user's thrown advantages: due ones first, as in the puzzles. */
+  private async renderDrills() {
+    let drills: Conversion[] = [];
+    try { drills = await this.host.conversions(); } catch { /* storage blocked */ }
+    const list = this.host.view.querySelector('#convert-items'); if (!list || !this.active || this.playing) return;
+    const { queue, due } = trainingQueue(drills);
+    const items = queue.slice(0, 8);
+    list.innerHTML = drills.length
+      ? `<p class="field-note">${esc(t('convert.count', { total: drills.length, due }))}</p>${items.map((d, i) => `<button class="rep-item" data-drill="${i}"><strong>${esc(d.color === 'w' ? `${d.white} vs ${d.black}` : `${d.black} vs ${d.white}`)} · ${esc(scoreText(d.score, d.color))}</strong><span>${esc([d.date, t(`convert.result.${d.result}`), d.attempts ? t('convert.record', { solved: d.solved, attempts: d.attempts }) : t('convert.new')].filter(Boolean).join(' · '))}</span></button>`).join('')}`
+      : `<p class="idea">${esc(t('convert.none'))}</p>`;
+    list.querySelectorAll<HTMLElement>('[data-drill]').forEach(button => button.onclick = () => this.startDrill(items[Number(button.dataset.drill)]));
+  }
+  private startDrill(drill: Conversion) {
+    this.start = drill.fen; this.startLabel = ''; this.choice = drill.color; this.drill = drill;
+    this.begin();
+  }
+  /** Schedules the drill once per attempt: only a win counts as converted. */
+  private async scoreDrill() {
+    if (!this.drill || this.drillScored || !this.outcome) return;
+    this.drillScored = true;
+    const next = { ...schedule(this.drill, this.outcome === 'win'), history: [...this.drill.history ?? [], this.outcome].slice(-10) };
+    this.drill = next;
+    try { await this.host.saveConversion(next); } catch { /* still playable without storage */ }
   }
   private levelText() { return this.level === LEVELS.length ? t('play.levelMax', { level: this.level }) : t('play.levelElo', { level: this.level, elo: LEVELS[this.level - 1].elo }); }
 
   private begin() {
-    save({ level: this.level, color: this.choice });
+    if (!this.drill) save({ level: this.level, color: this.choice });
     this.color = this.choice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : this.choice;
-    this.chess = new Chess(this.start); this.outcome = undefined; this.playing = true;
+    this.chess = new Chess(this.start); this.outcome = undefined; this.playing = true; this.drillScored = false;
     const engine = `Stockfish · ${this.levelText()}`;
     this.host.setup(this.color, this.color === 'w' ? t('play.you') : engine, this.color === 'b' ? t('play.you') : engine);
     this.host.board.set(this.chess.fen());
@@ -153,10 +189,10 @@ export class PlayController {
     } finally { if (this.thinking === controller) this.thinking = undefined; }
     if (this.active) this.render();
   }
-  private finished() { window.setTimeout(() => playSound(this.outcome === 'win' ? 'success' : 'error'), 150); }
+  private finished() { void this.scoreDrill(); window.setTimeout(() => playSound(this.outcome === 'win' ? 'success' : 'error'), 150); }
 
   private undo() {
-    if (this.thinking || !this.chess.history().length) return;
+    if (this.thinking || !this.chess.history().length || this.drill) return;
     this.outcome = undefined;
     do { this.chess.undo(); } while (this.chess.history().length && this.chess.turn() !== this.color);
     if (this.chess.turn() !== this.color) { this.show(); this.render(); void this.reply(); return; }
@@ -168,19 +204,23 @@ export class PlayController {
     const line = numberedLine(this.start, chess.history({ verbose: true }).map(m => m.from + m.to + (m.promotion ?? '')), 400);
     const message = this.outcome ? t(`play.result.${this.outcome}`) : this.thinking ? t('play.thinking') : chess.isCheck() ? t('play.check') : t('play.yourTurn');
     const tone = this.outcome === 'win' ? 'success' : this.outcome ? 'warning' : '';
+    const drill = this.drill;
+    const drillNote = drill ? `<p class="idea">${esc(this.outcome ? t(this.outcome === 'win' ? 'convert.won' : 'convert.lost') : t('convert.goal', { score: scoreText(drill.score, drill.color), result: t(`convert.result.${drill.result}`) }))}</p>` : '';
     view.innerHTML = `<div class="trainer-meta"><span>${esc(this.levelText())}</span><span>${esc(t('play.youPlay', { side: this.color === 'w' ? t('side.white') : t('side.black') }))}</span></div>
-      <div class="coach feedback ${tone}"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble"><p class="play-status"><strong>${esc(message)}</strong></p>${this.outcome ? `<p class="idea">${esc(t('play.analyzeTip'))}</p>` : ''}</div></div>
+      <div class="coach feedback ${tone}"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble"><p class="play-status"><strong>${esc(message)}</strong></p>${drillNote}${this.outcome && !drill ? `<p class="idea">${esc(t('play.analyzeTip'))}</p>` : ''}</div></div>
       <div class="play-moves" aria-label="${esc(t('review.moveList'))}">${esc(line) || `<span class="idea">${esc(t('play.noMoves'))}</span>`}</div>
       <div class="trainer-actions">${this.outcome
-        ? `<button id="play-analyze" class="primary">${esc(t('play.analyze'))}</button><button id="play-again" class="secondary">${esc(t('play.again'))}</button>`
-        : `<button id="play-undo" class="secondary"${this.thinking || !chess.history().length ? ' disabled' : ''}>${esc(t('play.undo'))}</button><button id="play-resign" class="secondary"${this.thinking ? ' disabled' : ''}>${esc(t('play.resign'))}</button>`}</div>
+        ? `<button id="play-analyze" class="primary">${esc(t('play.analyze'))}</button><button id="play-again" class="secondary">${esc(t(drill ? 'convert.retry' : 'play.again'))}</button>`
+        : `${drill ? '' : `<button id="play-undo" class="secondary"${this.thinking || !chess.history().length ? ' disabled' : ''}>${esc(t('play.undo'))}</button>`}<button id="play-resign" class="secondary"${this.thinking ? ' disabled' : ''}>${esc(t('play.resign'))}</button>`}</div>
       ${!this.outcome && chess.history().length ? `<button id="play-analyze" class="quiet full">${esc(t('play.analyzeNow'))}</button>` : ''}
-      <button id="play-new" class="quiet full">${esc(t('play.setup'))}</button>`;
+      ${drill ? `<button id="play-game" class="quiet full">${esc(t('convert.openGame'))}</button>` : ''}
+      <button id="play-new" class="quiet full">${esc(t(drill ? 'convert.back' : 'play.setup'))}</button>`;
     const pgn = () => playPgn(chess, this.color, this.host.me(), this.level, this.outcome);
     view.querySelector('#play-analyze')?.addEventListener('click', () => { this.stop(); this.host.analyze(pgn(), this.color); });
     view.querySelector('#play-again')?.addEventListener('click', () => this.begin());
     view.querySelector('#play-undo')?.addEventListener('click', () => this.undo());
     view.querySelector('#play-resign')?.addEventListener('click', () => { if (!confirm(t('play.resignConfirm'))) return; this.outcome = 'resigned'; this.finished(); this.render(); });
-    view.querySelector('#play-new')!.addEventListener('click', () => { this.thinking?.abort(); this.thinking = undefined; this.open(this.start === DEFAULT_POSITION ? undefined : this.start, this.startLabel); });
+    view.querySelector('#play-game')?.addEventListener('click', () => { if (drill) { this.stop(); this.host.openGame(drill.pgn, drill.depth, drill.ply); } });
+    view.querySelector('#play-new')!.addEventListener('click', () => { this.thinking?.abort(); this.thinking = undefined; if (drill) { this.open(); return; } this.open(this.start === DEFAULT_POSITION ? undefined : this.start, this.startLabel); });
   }
 }

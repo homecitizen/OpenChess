@@ -3,13 +3,15 @@ import type { TrainingPuzzle } from './puzzles';
 import type { GameRecord } from './insights';
 import type { RepertoireCard } from './repertoire';
 import type { LibraryGame } from './library';
+import type { Conversion } from './conversion';
 
 /** Training data lives apart from the analysis cache, so "Clear cache" never erases the user's progress. */
 const DB = 'openchess-training';
-const database = () => openDB(DB, 3, { upgrade(db, oldVersion) {
+const database = () => openDB(DB, 4, { upgrade(db, oldVersion) {
   if (oldVersion < 1) { db.createObjectStore('puzzles', { keyPath: 'id' }); db.createObjectStore('games', { keyPath: 'id' }); }
   if (oldVersion < 2) db.createObjectStore('repertoire', { keyPath: 'id' });
   if (oldVersion < 3) db.createObjectStore('library', { keyPath: 'id' });
+  if (oldVersion < 4) db.createObjectStore('conversions', { keyPath: 'id' });
 } });
 async function use<T>(work: (db: IDBPDatabase) => Promise<T>): Promise<T> { const db = await database(); try { return await work(db); } finally { db.close(); } }
 
@@ -35,9 +37,15 @@ export function allLibrary(): Promise<LibraryGame[]> { return use(db => db.getAl
 export function saveLibrary(games: LibraryGame[]): Promise<void> {
   return use(async db => { const tx = db.transaction('library', 'readwrite'); for (const game of games) await tx.store.put(game); await tx.done; });
 }
+/** Winning positions the user did not convert. A new one is added; an existing one keeps its review history. */
+export function addConversion(drill: Conversion): Promise<boolean> {
+  return use(async db => { if (await db.getKey('conversions', drill.id)) return false; await db.put('conversions', drill); return true; });
+}
+export function saveConversion(drill: Conversion): Promise<void> { return use(async db => { await db.put('conversions', drill); }); }
+export function allConversions(): Promise<Conversion[]> { return use(db => db.getAll('conversions') as Promise<Conversion[]>); }
 export function clearTraining(): Promise<void> {
   return use(async db => {
-    const tx = db.transaction(['puzzles', 'games', 'repertoire', 'library'], 'readwrite');
-    await Promise.all(['puzzles', 'games', 'repertoire', 'library'].map(name => tx.objectStore(name as 'puzzles').clear())); await tx.done;
+    const tx = db.transaction(['puzzles', 'games', 'repertoire', 'library', 'conversions'], 'readwrite');
+    await Promise.all(['puzzles', 'games', 'repertoire', 'library', 'conversions'].map(name => tx.objectStore(name as 'puzzles').clear())); await tx.done;
   });
 }

@@ -18,6 +18,7 @@ import { bookMoves, cardsOnLine, deviations, gameTree, myOpenings, openingErrors
 import { fromChessCom, openingGames } from '../../src/training/library';
 import { LEVELS, levelFor, playPgn, playResult } from '../../src/training/play';
 import { guessGrade, POINTS } from '../../src/training/guess';
+import { CONVERSION, extractConversion, scoreText } from '../../src/training/conversion';
 
 const PGN = `[Event "Test"]
 [Date "2026.12.10"]
@@ -302,5 +303,38 @@ describe('play and guess the move', () => {
     expect(guessGrade(0, true)).toBe('best'); expect(guessGrade(1.5, false)).toBe('excellent'); expect(guessGrade(4, false)).toBe('good');
     expect(guessGrade(8, false)).toBe('inaccuracy'); expect(guessGrade(15, false)).toBe('mistake'); expect(guessGrade(40, false)).toBe('blunder');
     expect([POINTS.best, POINTS.good, POINTS.inaccuracy, POINTS.blunder]).toEqual([5, 4, 2, 0]);
+  });
+});
+
+describe('convert your advantage', () => {
+  /** The fake game re-scored: White (tester) is +5 from move 7, keeps it, then collapses to -4 and loses. */
+  function thrown(scores: (i: number) => number): Analysis {
+    const analysis = fakeAnalysis();
+    analysis.positions = analysis.positions.map((p, i) => ({ ...p, lines: p.lines.map(l => ({ ...l, score: { type: 'cp' as const, value: scores(i) } })) }));
+    return analysis;
+  }
+  it('takes the first clearly winning position, with the user to move, of a game they did not win', () => {
+    const drill = extractConversion(thrown(i => i < 12 ? 30 : i < 17 ? 500 : -400), 'w', 1000)!;
+    expect(drill.ply).toBe(13); expect(drill.color).toBe('w'); expect(drill.result).toBe('loss');
+    expect(drill.fen).toBe(fakeAnalysis().positions[12].fen); expect(drill.win).toBeGreaterThanOrEqual(CONVERSION.minWin);
+    expect(drill.worst).toBeLessThanOrEqual(CONVERSION.thrownWin); expect(drill.due).toBe(1000); expect(drill.box).toBe(0);
+    expect(scoreText(drill.score, 'w')).toBe('+5.0');
+  });
+  it('ignores wins, the opponent side, advantages never thrown and positions that were not clearly winning', () => {
+    expect(extractConversion(thrown(i => i < 12 ? 30 : i < 17 ? 500 : -400), 'b')).toBeUndefined();
+    expect(extractConversion(thrown(i => i < 12 ? 30 : 500), 'w')).toBeUndefined();
+    expect(extractConversion(thrown(i => i < 12 ? 30 : i < 17 ? 200 : -400), 'w')).toBeUndefined();
+    const won = thrown(i => i < 12 ? 30 : i < 17 ? 500 : -400); won.game.headers.Result = '1-0';
+    expect(extractConversion(won, 'w')).toBeUndefined();
+  });
+  it('keeps the same id when the game is analysed again', () => {
+    const a = extractConversion(thrown(i => i < 12 ? 30 : i < 17 ? 500 : -400), 'w', 1)!;
+    const b = extractConversion(thrown(i => i < 12 ? 30 : i < 17 ? 600 : -300), 'w', 2)!;
+    expect(a.id).toBe(b.id);
+  });
+  it('shows scores from the user side', () => {
+    expect(scoreText({ type: 'cp', value: -420 }, 'b')).toBe('+4.2');
+    expect(scoreText({ type: 'mate', value: 3 }, 'w')).toBe('M3');
+    expect(scoreText({ type: 'mate', value: 3 }, 'b')).toBe('-M3');
   });
 });
