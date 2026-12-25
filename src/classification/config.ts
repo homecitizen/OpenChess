@@ -1,14 +1,19 @@
 import { t } from '../i18n';
 /** All tunable grading thresholds live here. Units: percentage points of win probability. */
 export const CONFIG = {
-  version: 5,
+  version: 6,
   // Chess.com expected-points bands: 0.02 / 0.05 / 0.10 / 0.20.
   loss: { excellent: 2, good: 5, inaccuracy: 10, mistake: 20 },
-  // Lichess's shape (decay 0.04354, half weighted and half harmonic mean) fitted to the accuracies chess.com shows.
-  accuracy: { decay: 0.06, weighted: 0.87 },
-  great: { gap: 12, winning: 75, losing: 25 },
+  // Win curve by rating, fitted to chess.com's accuracies (about 1000) and move labels (titled players, taken as 2650).
+  curve: { fallback: 0.00368208, base: 0.0021, from: 1000, to: 2800, scale: 1300 },
+  accuracy: { decay: 0.12, maxLoss: 20 },
+  // Beyond these scores (centipawns) chess.com still says Good when a forced mate is missed or allowed.
+  decided: { winning: 600, lost: 1000 },
+  // The only good move: how far the next one falls behind, less after an opponent's error, and never a plain capture or recapture.
+  great: { gap: 12, gapAfterError: 5, minWin: 35 },
   // `weights` are fitted to chess.com's own labels, see DECISIONS.md. They already include the cut-off: a score of 0 or more is Brilliant.
-  brilliant: { maxLoss: 5, minSacrifice: 2, minAfterWin: 45,
+  // `near`: sacrifices that miss those limits by little are searched again, `extraDepth` deeper.
+  brilliant: { maxLoss: 5, minSacrifice: 2, minAfterWin: 45, near: { maxLoss: 15, minAfterWin: 35 }, extraDepth: 4,
     weights: { base: 1.6, win: 1.3, lead: -1.1, counterattack: -2.4, wonBack: -1.7, defended: 0.8, recapture: -0.7, stale: -1.2, alreadyHanging: -1.6 } },
   miss: { minLoss: 10, opponentErrorLoss: 10, minGainCp: 150, winning: 75 },
   material: { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 },

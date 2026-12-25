@@ -1,6 +1,6 @@
 import type { Color } from 'chess.js';
 import type { Analysis } from '../analysis/analyze';
-import { gameAccuracy, winPercent } from '../classification/accuracy';
+import { gameAccuracy } from '../classification/accuracy';
 
 export const PHASES = ['opening', 'middlegame', 'endgame'] as const;
 export type Phase = typeof PHASES[number];
@@ -30,9 +30,8 @@ export function gamePhases(analysis: Pick<Analysis, 'moves' | 'game'>): Phase[] 
   });
 }
 
-/** Lichess-style accuracy restricted to one player's moves in each phase; null when they made none there. */
-export function phaseAccuracy(analysis: Pick<Analysis, 'moves' | 'game' | 'positions'>, color: Color, phases = gamePhases(analysis)): Record<Phase, number | null> {
-  const wins = analysis.positions.map(p => winPercent(p.lines[0].score));
+/** Accuracy restricted to one player's moves in each phase; null when they made none there. */
+export function phaseAccuracy(analysis: Pick<Analysis, 'moves' | 'game'>, color: Color, phases = gamePhases(analysis)): Record<Phase, number | null> {
   return Object.fromEntries(PHASES.map(phase => [phase,
-    gameAccuracy(analysis.moves.filter((m, i) => m.color === color && phases[i] === phase), wins)])) as Record<Phase, number | null>;
+    gameAccuracy(analysis.moves.filter((m, i) => m.color === color && phases[i] === phase))])) as Record<Phase, number | null>;
 }

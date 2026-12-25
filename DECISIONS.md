@@ -1,5 +1,15 @@
 # Decisions
 
+## Labels by rating, Great and deeper sacrifices · rules version 6 · 2026-12-25
+
+- chess.com says its expected points depend on the player's rating, but not how. Replaying its published bands (2/5/10/20 pp) over 31,216 labelled moves of titled players reproduces 50% of its labels with Lichess's win curve and 79% with one twice as steep (k = 0.0075). At the other end, 438 chess.com accuracies of players rated 195–1214 are best explained by k = 0.0021. The app now interpolates between both by the rating in the PGN (`CONFIG.curve`). The titled ratings are not in the data: 2650 is an assumption, and everything between 1200 and that is interpolated. Below 1000 the curve stays flat, because the fit does not improve by lowering it.
+- No public data has chess.com's labels for whole games of weaker players, so at that level the bands rest on the accuracy fit, not on labels.
+- Accuracy is now `100 * exp(-0.12 * average loss)`, a move counting at most 20 pp. Mean error 3.2 points on those 438 (5.6 with the volatility and harmonic means of version 5), with two constants instead of five. Slope, cap and decay were fitted on the same games; with the slope and cap cross-validated the error is the same.
+- Great: in a sample of 223 Great and 311 Best moves, weighted to their real frequency (one to eight), the old rule scored F1 0.24. What matters is being the only good move without simply capturing or recapturing, more so after an opponent's error. F1 0.68, and 0.65–0.70 on each half.
+- A forced mate missed while still at +6 or better, or allowed at −10 or worse, is Good, as on chess.com.
+- Miss was not changed: no simple rule on evaluations reproduces chess.com's (best F1 0.28).
+- Brilliant: below 1700 the loss and win limits use the player's curve. Sacrifices that fail them by little are searched four plies deeper. On the 86 unseen games it finds 87 of 104 (82 before) with 117 marks; in the mixed-level games, 84 of 100, and 34 of 43 below 1000 before the deeper search (31 before). A deeper search for every sacrifice was not better, and dropping those that are not Stockfish's first move loses more than it gains.
+
 ## Brilliant moves measured against chess.com, accuracy scale and fixes · rules version 5 · 2026-12-25
 
 - The user kept seeing Brilliant moves on chess.com that OpenChess did not mark. This time the rule was measured against real labels, at depth 16 with the app's engine. Sources (data only, kept in the git-ignored `private/`, no code or model copied): the Game Review labels of 77,696 moves from 1,005 titled-player games published by Dash1971/open-brilly-finder (AGPL-3.0), and the 100 games of mixed level, one known Brilliant each, of chessigma.com/benchmarks/brilliant.

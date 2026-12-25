@@ -3,11 +3,11 @@
   "depth": 16,
   "players": {
     "w": {
-      "accuracy": 97.99332102323305,
+      "accuracy": 95.98237445945475,
       "counts": {
         "brilliant": 3,
-        "great": 3,
-        "best": 5,
+        "great": 4,
+        "best": 4,
         "excellent": 1,
         "good": 0,
         "book": 4,
@@ -18,13 +18,13 @@
       }
     },
     "b": {
-      "accuracy": 68.94375778568904,
+      "accuracy": 69.18444098489476,
       "counts": {
         "brilliant": 0,
         "great": 0,
         "best": 4,
-        "excellent": 5,
-        "good": 1,
+        "excellent": 4,
+        "good": 2,
         "book": 2,
         "inaccuracy": 2,
         "mistake": 2,
@@ -181,14 +181,14 @@
     {
       "ply": 13,
       "san": "Qb3",
-      "category": "best",
+      "category": "great",
       "loss": 0,
       "best": "f3b3",
       "score": {
         "type": "cp",
         "value": 252
       },
-      "reason": "Stockfish’s first choice at this depth."
+      "reason": "The only good move here: every alternative is clearly worse."
     },
     {
       "ply": 14,
@@ -277,14 +277,14 @@
     {
       "ply": 21,
       "san": "Bxb5+",
-      "category": "great",
+      "category": "best",
       "loss": 0,
       "best": "c4b5",
       "score": {
         "type": "cp",
         "value": 626
       },
-      "reason": "The only clearly superior continuation, keeping or changing the result."
+      "reason": "Stockfish’s first choice at this depth."
     },
     {
       "ply": 22,
@@ -301,14 +301,14 @@
     {
       "ply": 23,
       "san": "O-O-O",
-      "category": "best",
+      "category": "great",
       "loss": 0,
       "best": "e1c1",
       "score": {
         "type": "cp",
         "value": 684
       },
-      "reason": "Stockfish’s first choice at this depth."
+      "reason": "The only good move here: every alternative is clearly worse."
     },
     {
       "ply": 24,
@@ -356,7 +356,7 @@
         "type": "cp",
         "value": 776
       },
-      "reason": "The only clearly superior continuation, keeping or changing the result."
+      "reason": "The only good move here: every alternative is clearly worse."
     },
     {
       "ply": 28,
@@ -385,14 +385,14 @@
     {
       "ply": 30,
       "san": "Nxd7",
-      "category": "excellent",
+      "category": "good",
       "loss": 1.357,
       "best": "e6d7",
       "score": {
         "type": "mate",
         "value": 2
       },
-      "reason": "Practically as strong as the best move."
+      "reason": "Keeps most of the position’s chances."
     },
     {
       "ply": 31,
@@ -428,7 +428,7 @@
         "type": "mate",
         "value": 1
       },
-      "reason": "The only clearly superior continuation, keeping or changing the result."
+      "reason": "The only good move here: every alternative is clearly worse."
     }
   ]
 }

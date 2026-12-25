@@ -24,6 +24,11 @@ const bestGain = (chess: Chess) => Math.max(0, ...chess.board().flat().filter(p 
 
 /** The opponent's last move and the position before it. */
 export interface PreviousMove { fen: string; move: string }
+/** The move takes back on the square where the opponent has just captured. */
+export function isRecapture(previous: PreviousMove | undefined, move: string): boolean {
+  if (!previous || move.slice(2, 4) !== previous.move.slice(2, 4)) return false;
+  try { return !!new Chess(previous.fen).move(previous.move).captured; } catch { return false; }
+}
 /** A piece the opponent can win after a move, and what surrounds the offer. Points as in `CONFIG.material`. */
 export interface Offer {
   /** What the opponent wins by taking, what the move had captured, and the balance given up. */
@@ -64,8 +69,7 @@ export function pieceOffer(fen: string, token: string, previous?: PreviousMove):
   const earlier = previous ? new Chess(previous.fen) : undefined;
   const origin = moved ? move.from : top.square; const old = earlier?.get(origin);
   const stale = !!earlier && old?.color === color && (moved || old.type === top.type) && exchangeGain(earlier, origin) >= CONFIG.brilliant.minSacrifice;
-  let recapture = false;
-  if (earlier && previous && move.captured && move.to === previous.move.slice(2, 4)) { try { recapture = !!earlier.move(previous.move).captured; } catch { /* not a legal pair of positions */ } }
+  const recapture = !!move.captured && isRecapture(previous, token);
   return {
     gain: top.gain, captured, net: top.gain - captured, moved, recapture, stale,
     counterattack: !!next && bestGain(next) >= top.gain,

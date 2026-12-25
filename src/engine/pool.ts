@@ -9,6 +9,8 @@ export class EnginePool implements Engine {
   private waiting: ((engine: Engine) => void)[] = [];
   constructor(private engines: Engine[]) { this.idle = [...engines]; }
   get size() { return this.engines.length; }
+  /** One of the engines got stuck and was stopped: the pool must be replaced. */
+  get stopped() { return this.engines.some(engine => engine.stopped); }
   init(): Promise<void> { return Promise.all(this.engines.map(engine => engine.init())).then(() => undefined); }
   private acquire(): Promise<Engine> {
     const engine = this.idle.pop();

@@ -828,6 +828,7 @@ async function analyzeAll() {
         }
         if (key) { try { await writeCache(key, result); } catch { /* memory only */ } }
         analyzed++;
+        if (engine.stopped) { engine.dispose(); engine = undefined; }
       }
       added += await recordTraining(result) ?? 0;
     }

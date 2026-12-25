@@ -5,7 +5,7 @@ import { parseGame, uci } from '../../src/chess/game';
 import type { Analysis, AnalyzedMove } from '../../src/analysis/analyze';
 import type { Evaluation } from '../../src/engine/types';
 import { CATEGORIES, type Category } from '../../src/classification/config';
-import { gameAccuracy, moveAccuracy, winPercent } from '../../src/classification/accuracy';
+import { gameAccuracy, lossAccuracy } from '../../src/classification/accuracy';
 import { formatClock, inTimeTrouble, moveTimes, parseClock, parseTimeControl, readClocks } from '../../src/training/clock';
 import { gamePhases, phaseAccuracy } from '../../src/training/phases';
 import { annotatedPgn, clockTag, pgnLine } from '../../src/training/pgn';
@@ -49,13 +49,12 @@ function fakeAnalysis(): Analysis {
   const moves: AnalyzedMove[] = game.moves.map((move, i) => {
     const error = errors[i + 1]; const loss = error?.loss ?? 0;
     const category: Category = error?.category ?? (i < 6 ? 'book' : 'best');
-    return { category, loss, accuracy: moveAccuracy(loss), sacrifice: 0, reason: '', ply: i + 1, san: move.san, uci: uci(move), color: move.color,
+    return { category, loss, accuracy: lossAccuracy(loss), sacrifice: 0, reason: '', ply: i + 1, san: move.san, uci: uci(move), color: move.color,
       opening: i === 5 ? { eco: 'C55', name: 'Italian Game: Two Knights Defense' } : undefined,
       playedLine: { rank: 1, depth: 12, score: positions[i + 1].lines[0].score, moves: [uci(move)] },
       explanation: { text: '', best: '', idea: '', tags: error?.tags ?? [] } } as AnalyzedMove;
   });
-  const wins = positions.map(p => winPercent(p.lines[0].score));
-  const summary = (color: 'w' | 'b') => ({ accuracy: gameAccuracy(moves.filter(m => m.color === color), wins),
+  const summary = (color: 'w' | 'b') => ({ accuracy: gameAccuracy(moves.filter(m => m.color === color)),
     counts: Object.fromEntries(CATEGORIES.map(c => [c, moves.filter(m => m.color === color && m.category === c).length])) as Record<Category, number> });
   return { game, depth: 12, positions, moves, players: { w: summary('w'), b: summary('b') }, createdAt: '2026-12-15T10:00:00.000Z' };
 }
@@ -95,8 +94,8 @@ describe('phases and annotated PGN', () => {
     expect(phases.indexOf('middlegame')).toBeGreaterThan(5);
     const white = phaseAccuracy(analysis, 'w', phases);
     // White errs once in each phase; Black never does.
-    expect(white.opening).toBeLessThan(60);
-    expect(white.middlegame).toBeLessThan(60);
+    expect(white.opening).toBeLessThan(85);
+    expect(white.middlegame).toBeLessThan(85);
     expect(phaseAccuracy(analysis, 'b', phases).opening).toBeCloseTo(100, 1);
     expect(white.endgame).toBeNull();
   });

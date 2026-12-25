@@ -1,6 +1,6 @@
 import { Chess, type Color } from 'chess.js';
 import type { Analysis } from '../analysis/analyze';
-import { winLoss } from '../classification/accuracy';
+import { playerRating, winLoss, winSlope } from '../classification/accuracy';
 import { CONFIG, type Category } from '../classification/config';
 import { gamePhases, type Phase } from './phases';
 
@@ -55,12 +55,12 @@ export function hashText(text: string): string {
 export function extractPuzzles(analysis: Analysis, color: Color, now = Date.now()): Puzzle[] {
   const phases = gamePhases(analysis); const { game } = analysis;
   const opening = analysis.moves.reduce<string | undefined>((name, move) => move.opening ? `${move.opening.eco} ${move.opening.name}` : name, undefined);
-  const puzzles: Puzzle[] = [];
+  const puzzles: Puzzle[] = []; const slope = winSlope(playerRating(game.headers, color));
   for (const [i, move] of analysis.moves.entries()) {
     if (move.color !== color || !TRAINABLE.includes(move.category)) continue;
     const before = analysis.positions[i]; const best = before?.lines[0];
     if (!best?.moves.length || before.terminal) continue;
-    const accepted = [...new Set(before.lines.filter(line => line.moves.length && winLoss(best.score, line.score, color) <= CONFIG.loss.excellent).map(line => line.moves[0]))];
+    const accepted = [...new Set(before.lines.filter(line => line.moves.length && winLoss(best.score, line.score, color, slope) <= CONFIG.loss.excellent).map(line => line.moves[0]))];
     if (accepted.includes(move.uci)) continue;
     puzzles.push({
       id: puzzleId(before.fen, best.moves[0]), fen: before.fen, color, lastMove: game.positions[i].moves.at(-1),

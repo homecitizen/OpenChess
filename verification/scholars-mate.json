@@ -3,11 +3,11 @@
   "depth": 16,
   "players": {
     "w": {
-      "accuracy": 81.78081268048125,
+      "accuracy": 84.74502986888352,
       "counts": {
         "brilliant": 0,
-        "great": 1,
-        "best": 0,
+        "great": 0,
+        "best": 1,
         "excellent": 0,
         "good": 0,
         "book": 2,
@@ -18,7 +18,7 @@
       }
     },
     "b": {
-      "accuracy": 8.145345623790579,
+      "accuracy": 44.11613850115265,
       "counts": {
         "brilliant": 0,
         "great": 0,
@@ -109,14 +109,14 @@
     {
       "ply": 7,
       "san": "Qxf7#",
-      "category": "great",
+      "category": "best",
       "loss": 0,
       "best": "h5f7",
       "score": {
         "type": "mate",
         "value": 1
       },
-      "reason": "The only clearly superior continuation, keeping or changing the result."
+      "reason": "Stockfish’s first choice at this depth."
     }
   ]
 }

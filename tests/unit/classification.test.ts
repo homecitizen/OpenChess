@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import { classify } from '../../src/classification/classify';
-import { winPercent, winLoss, moveAccuracy, gameAccuracy } from '../../src/classification/accuracy';
+import { winPercent, winLoss, winSlope, playerRating, lossAccuracy, gameAccuracy } from '../../src/classification/accuracy';
 import { openingFor } from '../../src/classification/openings';
 import { exchangeGain, pieceOffer } from '../../src/classification/sacrifice';
 import type { PreviousMove } from '../../src/classification/sacrifice';
@@ -10,10 +10,10 @@ import { parseInfo } from '../../src/engine/uci';
 import { parseGame } from '../../src/chess/game';
 
 const line = (move: string, value: number, type: 'cp' | 'mate' = 'cp', pv = [move], rank = 1): EngineLine => ({ rank, depth: 16, score: { type, value }, moves: pv });
-function grade(fen: string, move: string, best: EngineLine, played: EngineLine, second?: EngineLine, previousOpponentLoss = 0, previous?: PreviousMove) {
+function grade(fen: string, move: string, best: EngineLine, played: EngineLine, second?: EngineLine, previousOpponentLoss = 0, previous?: PreviousMove, rating?: number) {
   const chess = new Chess(fen); const color = chess.turn(); chess.move(move);
   const before: Evaluation = { fen, depth: 16, bestMove: best.moves[0], lines: second ? [best, second] : [best] };
-  return classify({ before, move, played, afterFen: chess.fen(), color, previousOpponentLoss, previous });
+  return classify({ before, move, played, afterFen: chess.fen(), color, previousOpponentLoss, previous, rating });
 }
 describe('probabilidades y precisión', () => {
   it('respeta simetría, perspectiva y fórmula pública', () => {
@@ -22,12 +22,22 @@ describe('probabilidades y precisión', () => {
     expect(winPercent({ type: 'cp', value: 100 }, 'b') + winPercent({ type: 'cp', value: 100 })).toBeCloseTo(100);
     expect(winPercent({ type: 'mate', value: -3 }, 'b')).toBe(100);
     expect(winLoss({ type: 'cp', value: -300 }, { type: 'cp', value: 500 }, 'b')).toBeGreaterThan(50);
-    expect(moveAccuracy(0)).toBeCloseTo(100, 2);
-    expect(moveAccuracy(10)).toBeCloseTo(53.45, 1);
-    expect(moveAccuracy(100)).toBe(0);
-    expect(gameAccuracy([], [50])).toBeNull();
-    expect(gameAccuracy([{ ply: 1, accuracy: 0 }], [50, 0])).toBeCloseTo(0.13);
-    expect(gameAccuracy([{ ply: 1, accuracy: 0 }, { ply: 3, accuracy: 100 }], [50, 50, 0, 0])).toBeGreaterThan(1);
+    expect(lossAccuracy(0)).toBe(100);
+    expect(lossAccuracy(5)).toBeCloseTo(54.88, 1);
+    expect(gameAccuracy([])).toBeNull();
+    // A disaster counts as 20 points at most: one blunder does not sink a clean game.
+    expect(gameAccuracy([{ loss: 90 }, { loss: 0 }, { loss: 0 }, { loss: 0 }])).toBeCloseTo(lossAccuracy(5));
+  });
+  it('la misma ventaja vale menos cuanto más bajo es el nivel', () => {
+    const lost = (rating?: number) => winLoss({ type: 'cp', value: 0 }, { type: 'cp', value: -100 }, 'w', winSlope(rating));
+    expect(lost(1000)).toBeCloseTo(5.23, 1); expect(lost(2650)).toBeCloseTo(17.8, 0);
+    expect(winSlope(600)).toBe(winSlope(1000)); expect(winSlope(1000)).toBeLessThan(winSlope(1500));
+    expect(winSlope()).toBeCloseTo(winSlope(1730), 4);
+    expect(playerRating({ WhiteElo: '1012', BlackElo: '?' }, 'w')).toBe(1012);
+    expect(playerRating({ WhiteElo: '1012', BlackElo: '?' }, 'b')).toBeUndefined();
+    const fen = parseGame('1. e4 e5 2. a3 a6 3. h3 h6 *').positions[6].fen;
+    const at = (rating?: number) => grade(fen, 'h3h4', line('g1f3', 0), line('h3h4', -100), undefined, 0, undefined, rating).category;
+    expect([at(700), at(1500), at(2600)]).toEqual(['inaccuracy', 'inaccuracy', 'mistake']);
   });
 });
 describe('clasificación con posiciones legales conocidas', () => {
@@ -46,7 +56,9 @@ describe('clasificación con posiciones legales conocidas', () => {
   it('distingue mate fallado tras error del rival y ventaja mantenida', () => {
     const fen = '6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1';
     expect(grade(fen, 'd1d2', line('d1d8', 1, 'mate'), line('d1d2', 0), undefined, 30).category).toBe('miss');
-    expect(grade(fen, 'd1d2', line('d1d8', 1, 'mate'), line('d1d2', 1000)).category).toBe('inaccuracy');
+    expect(grade(fen, 'd1d2', line('d1d8', 1, 'mate'), line('d1d2', 1000)).category).toBe('good');
+    expect(grade(fen, 'd1d2', line('d1d8', 1, 'mate'), line('d1d2', 1000), undefined, 30).category).toBe('good');
+    expect(grade(fen, 'd1d2', line('d1d8', 1, 'mate'), line('d1d2', 450)).category).not.toBe('good');
   });
   it('llama Brillante a ofrecer una pieza por más de lo que se captura, en una jugada sólida', () => {
     const fen = 'r1bq1rk1/ppp2ppp/2nbp3/3p4/2PP4/2NBPN2/PP3PPP/R1BQ1RK1 w - - 0 8';
@@ -98,6 +110,18 @@ describe('clasificación con posiciones legales conocidas', () => {
   it('no llama sacrificio a un cambio con recaptura inmediata', () => {
     const best = line('b5c6', 30, 'cp', ['b5c6', 'd7c6']);
     expect(grade('r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 1 4', 'b5c6', best, best).category).not.toBe('brilliant');
+  });
+  it('llama Genial a la única buena jugada, pero no a una captura sin más ni a una recaptura', () => {
+    const game = parseGame('1. e4 e5 2. a3 Nc6 3. Nf3 a5 4. Bb5 h6 5. Bxc6 *'); const { fen } = game.positions[9];
+    const best = line('d7c6', 0); const other = line('g8f6', -300, 'cp', undefined, 2);
+    expect(grade(fen, 'd7c6', best, best, other, 0, { fen: game.positions[8].fen, move: 'b5c6' }).category).toBe('best');
+    const quiet = parseGame('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. d4 h6 *').positions[8].fen;
+    expect(grade(quiet, 'b5a4', line('b5a4', 0), line('b5a4', 0), line('h2h3', -200, 'cp', undefined, 2)).category).toBe('great');
+    expect(grade(quiet, 'b5a4', line('b5a4', 0), line('b5a4', 0), line('h2h3', -80, 'cp', undefined, 2)).category).toBe('best');
+    // Tras un error del rival basta con menos diferencia: hay que saber castigarlo.
+    expect(grade(quiet, 'b5a4', line('b5a4', 0), line('b5a4', 0), line('h2h3', -80, 'cp', undefined, 2), 15).category).toBe('great');
+    const hanging = '4k3/8/8/3n4/8/1B6/8/4K3 w - - 0 1';
+    expect(grade(hanging, 'b3d5', line('b3d5', 500), line('b3d5', 500), line('e1e2', 0, 'cp', undefined, 2)).category).toBe('best');
   });
   it('no llama Genial a una única jugada legal', () => {
     const fen = '6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1';

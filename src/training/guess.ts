@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import type { Analysis } from '../analysis/analyze';
 import type { EngineLine, SearchPosition } from '../engine/types';
 import { CATEGORY, CONFIG, type Category } from '../classification/config';
-import { winLoss } from '../classification/accuracy';
+import { playerRating, winLoss, winSlope } from '../classification/accuracy';
 import { numberedLine, sanLine, uci } from '../chess/game';
 import type { ReviewBoard } from '../ui/board';
 import { escapeHtml as esc } from '../ui/dom';
@@ -77,7 +77,7 @@ export class GuessController {
     this.busy = false;
     if (!this.active || this.analysis !== analysis) return;
     const best = before.lines[0];
-    const loss = line ? winLoss(best.score, line.score, this.color) : 100;
+    const loss = line ? winLoss(best.score, line.score, this.color, winSlope(playerRating(analysis.game.headers, this.color))) : 100;
     const category = guessGrade(loss, token === best.moves[0]);
     const outcome: Outcome = { ply: i + 1, guess: san, category, points: POINTS[category] ?? 0, matched: token === actual.uci, better: token !== actual.uci && loss + CONFIG.loss.excellent < actual.loss };
     this.results.push(outcome);
