@@ -10,7 +10,8 @@ import { formatClock, inTimeTrouble, moveTimes, parseClock, parseTimeControl, re
 import { gamePhases, phaseAccuracy } from '../../src/training/phases';
 import { annotatedPgn, clockTag, pgnLine } from '../../src/training/pgn';
 import { extractPuzzles, isCorrect, pickThemed, puzzleId, schedule, themePuzzle, trainingQueue, updateRating, INTERVALS, type PuzzleRow } from '../../src/training/puzzles';
-import { buildRecord, keyMoments, myColor, openingFamily, progressStats, recommendations, recommendedThemes, timeClass, THEMES, type GameRecord } from '../../src/training/insights';
+import { readBackup } from '../../src/training/store';
+import { buildRecord, currentScale, keyMoments, myColor, openingFamily, progressStats, recommendations, recommendedThemes, timeClass, THEMES, type GameRecord } from '../../src/training/insights';
 import { PIECE_SETS } from '../../src/ui/appearance';
 import { EnginePool, poolSize } from '../../src/engine/pool';
 import type { Engine, SearchPosition } from '../../src/engine/types';
@@ -93,7 +94,10 @@ describe('phases and annotated PGN', () => {
     expect(phases.at(-1)).toBe('middlegame');
     expect(phases.indexOf('middlegame')).toBeGreaterThan(5);
     const white = phaseAccuracy(analysis, 'w', phases);
-    expect(white.opening).toBeGreaterThan(white.middlegame!);
+    // White errs once in each phase; Black never does.
+    expect(white.opening).toBeLessThan(60);
+    expect(white.middlegame).toBeLessThan(60);
+    expect(phaseAccuracy(analysis, 'b', phases).opening).toBeCloseTo(100, 1);
     expect(white.endgame).toBeNull();
   });
   it('writes NAGs, evals, clocks and the engine alternative as a variation', () => {
@@ -128,6 +132,11 @@ describe('puzzles from your own errors', () => {
     expect([solved.box, solved.due, solved.solved, solved.attempts]).toEqual([1, INTERVALS[1], 1, 1]);
     const failed = schedule(solved, false, 0);
     expect([failed.box, failed.due]).toEqual([0, INTERVALS[0]]);
+    // Solving it again before it is due is practice: it cannot reach "mastered" in one sitting.
+    const again = schedule(schedule(solved, true, 1), true, 2);
+    expect([again.box, again.due, again.solved, again.attempts]).toEqual([1, INTERVALS[1], 3, 3]);
+    expect(schedule(again, true, INTERVALS[1]).box).toBe(2);
+    expect(schedule(again, false, 3).box).toBe(0);
     const { queue, due } = trainingQueue([solved, { ...failed, id: 'other' }], 1);
     expect(due).toBe(0);
     expect(queue[0].id).toBe('other');
@@ -175,9 +184,22 @@ describe('progress across games', () => {
     expect(keyMoments(fakeAnalysis(), 'w').map(m => m.san)).toEqual(['a3', 'Nxd5']);
     expect(openingFamily('Sicilian Defense: Najdorf Variation')).toBe('Sicilian Defense');
   });
+  it('moves accuracies saved on the older scale to the current one, once', () => {
+    const old = currentScale(base({ rules: undefined, accuracy: 80, opponentAccuracy: null }));
+    expect(old.accuracy).toBeCloseTo(75.33);
+    expect(old.opponentAccuracy).toBeNull();
+    expect(currentScale(base({ accuracy: 80 })).accuracy).toBe(80);
+  });
+  it('reads only OpenChess training backups', () => {
+    expect(readBackup(null)).toBeUndefined();
+    expect(readBackup({ app: 'other', kind: 'training', version: 1, stores: {} })).toBeUndefined();
+    const stores = readBackup({ app: 'openchess', kind: 'training', version: 1, stores: { puzzles: [{ id: 'a' }, null, { x: 1 }], games: 'no', extra: [{ id: 'b' }] } });
+    expect(stores).toEqual({ puzzles: [{ id: 'a' }], games: [], repertoire: [], library: [], conversions: [] });
+  });
   it('aggregates records into stats, advice and recommended themes', () => {
-    const records = [base({ id: 'a', date: '2026-12-01', accuracy: 60 }), base({ id: 'b', date: '2026-12-02', accuracy: 70, color: 'b', result: 'win' }),
-      base({ id: 'c', date: '2026-12-03', accuracy: 80, result: 'draw' }), base({ id: 'd', date: '2026-12-04', accuracy: 90 })];
+    const phases = { opening: 90, middlegame: 60, endgame: null };
+    const records = [base({ id: 'a', date: '2026-12-01', accuracy: 60, phases }), base({ id: 'b', date: '2026-12-02', accuracy: 70, color: 'b', result: 'win', phases }),
+      base({ id: 'c', date: '2026-12-03', accuracy: 80, result: 'draw', phases }), base({ id: 'd', date: '2026-12-04', accuracy: 90, phases })];
     const stats = progressStats(records);
     expect(stats).toMatchObject({ games: 4, wins: 1, draws: 1, losses: 2, accuracy: 75, trend: [60, 70, 80, 90], recent: 85, previous: 65 });
     expect(stats.weakestPhase).toBe('middlegame');

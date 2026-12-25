@@ -79,6 +79,20 @@ test('entrena con tus errores, ejercicios por tema, progreso y apariencia', asyn
   await expect(page.locator('.stat-card').first()).toContainText('1');
   await expect(page.locator('.stat-bar')).toHaveCount(3);
   await expect(page.locator('#progress-view .advice li')).not.toHaveCount(0);
+  // Backup: save a copy, delete everything and load it back.
+  await expect(page.locator('.class-filter')).toHaveCount(0);
+  const backup = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Guardar copia ↓' }).click();
+  const copy = await readFile(await (await backup).path());
+  expect(JSON.parse(copy.toString('utf8'))).toMatchObject({ app: 'openchess', kind: 'training', stores: { games: [{ me: 'tester' }] } });
+  page.once('dialog', dialog => void dialog.accept());
+  await page.getByRole('button', { name: 'Borrar datos de entrenamiento' }).click();
+  await expect(page.locator('.stat-bar')).toHaveCount(0);
+  await page.locator('#backup-import').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await expect(page.locator('#error')).toContainText('no es una copia de entrenamiento');
+  await page.locator('#backup-import').setInputFiles({ name: 'copy.json', mimeType: 'application/json', buffer: copy });
+  await expect(page.locator('#status')).toContainText('Copia cargada');
+  await expect(page.locator('.stat-bar')).toHaveCount(3);
   await page.screenshot({ path: `test-results/progress-${test.info().project.name}.png`, fullPage: true });
   await page.getByRole('button', { name: 'Entrenar', exact: true }).click();
   await expect(page.locator('#training')).toBeHidden();
@@ -101,4 +115,34 @@ test('entrena con tus errores, ejercicios por tema, progreso y apariencia', asyn
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `test-results/training-mobile-${test.info().project.name}.png`, fullPage: true });
   expect(errors).toEqual([]);
+});
+
+test('«Analizar todas» no repite partidas ya analizadas y el progreso se filtra por ritmo', async ({ page }) => {
+  const game = (id: number, control: string, moves: string) => ({ url: `https://www.chess.com/game/live/${id}`, rules: 'chess', time_class: 'rapid', end_time: 1796515200 + id,
+    pgn: `[Date "2026.12.1${id}"]\n[White "tester"]\n[Black "rival"]\n[Result "0-1"]\n[TimeControl "${control}"]\n\n${moves} 0-1`, white: { username: 'tester', result: 'resigned' }, black: { username: 'rival', result: 'win' } });
+  const games = [game(1, '600', '1. e4 e5 2. Qh5 Nc6 3. Qxe5+ Nxe5'), game(2, '180', '1. f3 e5 2. g4 Qh4#')];
+  await page.route('https://api.chess.com/pub/player/tester/games/**', route => route.fulfill({ json: route.request().url().endsWith('archives') ? { archives: ['https://api.chess.com/pub/player/tester/games/2026/12'] } : { games } }));
+  await page.addInitScript(() => localStorage.setItem('openchess-me', 'tester'));
+  const batch = async () => {
+    await page.goto('/');
+    await page.getByRole('tab', { name: 'Usuario', exact: true }).click();
+    await page.locator('#username').fill('tester'); await page.locator('#load-user').click();
+    await page.locator('#depth').selectOption('8');
+    await page.locator('#analyze-all').click();
+  };
+  await batch();
+  await expect(page.locator('#status')).toContainText('2 partidas analizadas (0 ya hechas)');
+  // Even without the analysis cache, the saved records are enough to skip them.
+  await page.locator('#help-toggle').click(); await page.locator('#clear-cache').click();
+  await expect(page.locator('#status')).toContainText('Caché local borrada');
+  await page.locator('#import-toggle').click();
+  await expect(page.locator('#training')).toBeHidden();
+  await expect(page.locator('#import-panel')).toBeVisible();
+  await batch();
+  await expect(page.locator('#status')).toContainText('2 partidas analizadas (2 ya hechas)');
+  await expect(page.locator('.class-filter .chip')).toHaveText(['Todas · 2', 'Rápidas · 1', 'Blitz · 1']);
+  await page.locator('[data-time-class="rapid"]').click();
+  await expect(page.locator('[data-time-class="rapid"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.stat-card').first().locator('strong')).toHaveText('1');
+  await page.screenshot({ path: `test-results/progress-filter-${test.info().project.name}.png`, fullPage: true });
 });

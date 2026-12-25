@@ -21,9 +21,10 @@ test('analiza con WASM real, navega, muestra líneas y recupera IndexedDB', asyn
   await expect(page.locator('#engine-lines .engine-line')).toHaveCount(3);
   await expect(page.locator('#move-list .move-classification')).toHaveCount(7);
   await page.locator('#move-list [data-ply="6"]').click();
-  await expect(page.locator('#move-detail')).toContainText(/blunder/i);
+  await expect(page.locator('#move-detail')).toContainText(/error grave/i);
+  await expect(page.locator('#move-detail')).toContainText('Permite mate en 1: Qxf7#');
   await expect(page.locator('#move-detail')).toContainText('Nf6');
-  await expect(page.locator('#board-grade')).toHaveAttribute('aria-label', 'Nf6: Blunder');
+  await expect(page.locator('#board-grade')).toHaveAttribute('aria-label', 'Nf6: Error grave');
   const markerBefore = await page.locator('#board-grade').getAttribute('style');
   await page.locator('#flip').click();
   expect(await page.locator('#board-grade').getAttribute('style')).not.toBe(markerBefore);
@@ -239,7 +240,7 @@ test.describe('English interface', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await expect(page.locator('#status')).toContainText('Análisis recuperado');
     await expect(page.locator('#position-label')).toContainText('Nf6');
-    await expect(page.locator('#move-detail')).toContainText('es un blunder');
+    await expect(page.locator('#move-detail')).toContainText('es un error grave');
     await expect(page.locator('#move-detail')).toContainText('La jugada cambia mucho las posibilidades de ganar.');
     await page.reload();
     await expect(page.getByRole('button', { name: 'Analizar partida', exact: true })).toBeVisible();

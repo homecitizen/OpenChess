@@ -48,7 +48,8 @@ export async function analyzeGame(game: Game, source: Engine, depth: number, sig
     checkAbort(); report(t('analysis.classifying', { i: i + 1, total: game.moves.length, san: move.san }));
     const token = uci(move); const before = positions[i]; const played = playedLines[i];
     const grade = classify({ before, afterFen: move.after, played, move: token, color: move.color,
-      previousOpponentLoss: moves[i - 1]?.loss, previousOpponentScore: positions[i - 1]?.lines[0].score });
+      previousOpponentLoss: moves[i - 1]?.loss, previousOpponentScore: positions[i - 1]?.lines[0].score,
+      previous: i ? { fen: game.positions[i - 1].fen, move: uci(game.moves[i - 1]) } : undefined });
     moves.push({ ...grade, ply: i + 1, san: move.san, uci: token, color: move.color, playedLine: played,
       explanation: explainMove(move.before, token, before.lines[0], { grade, played }) });
     done++; report(t('analysis.classified', { i: i + 1 }));

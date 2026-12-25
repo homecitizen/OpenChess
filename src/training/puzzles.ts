@@ -83,8 +83,12 @@ export function isCorrect(puzzle: TrainingPuzzle, move: string, step = 0, mates 
   return step === 0 ? puzzle.accepted.includes(move) : puzzle.solution[step] === move;
 }
 
-/** Leitner step: a first-try solve moves the puzzle up one box, a failure sends it back to the first. */
+/**
+ * Leitner step: a first-try solve moves a due puzzle up one box, a failure sends it back to the first.
+ * Solving it again before it is due is extra practice: counted, but it neither moves it up nor delays the review.
+ */
 export function schedule<T extends Review>(puzzle: T, solved: boolean, now = Date.now()): T {
+  if (solved && puzzle.due > now) return { ...puzzle, attempts: puzzle.attempts + 1, solved: puzzle.solved + 1 };
   const box = solved ? Math.min(INTERVALS.length - 1, puzzle.box + 1) : 0;
   return { ...puzzle, box, due: now + INTERVALS[box], attempts: puzzle.attempts + 1, solved: puzzle.solved + (solved ? 1 : 0) };
 }

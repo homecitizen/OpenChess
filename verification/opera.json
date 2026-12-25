@@ -3,10 +3,10 @@
   "depth": 16,
   "players": {
     "w": {
-      "accuracy": 98.40001481840233,
+      "accuracy": 97.99332102323305,
       "counts": {
-        "brilliant": 2,
-        "great": 4,
+        "brilliant": 3,
+        "great": 3,
         "best": 5,
         "excellent": 1,
         "good": 0,
@@ -18,7 +18,7 @@
       }
     },
     "b": {
-      "accuracy": 79.89111962019865,
+      "accuracy": 68.94375778568904,
       "counts": {
         "brilliant": 0,
         "great": 0,
@@ -253,14 +253,14 @@
     {
       "ply": 19,
       "san": "Nxb5",
-      "category": "great",
+      "category": "brilliant",
       "loss": 0,
       "best": "c3b5",
       "score": {
         "type": "cp",
         "value": 427
       },
-      "reason": "The only clearly superior continuation, keeping or changing the result."
+      "reason": "You offer material and the position holds: taking it does not solve the opponent’s problems."
     },
     {
       "ply": 20,
@@ -332,7 +332,7 @@
         "type": "cp",
         "value": 688
       },
-      "reason": "A real sacrifice accepted in the engine line, with enough compensation."
+      "reason": "You offer material and the position holds: taking it does not solve the opponent’s problems."
     },
     {
       "ply": 26,
@@ -404,7 +404,7 @@
         "type": "mate",
         "value": 2
       },
-      "reason": "A real sacrifice accepted in the engine line, with enough compensation."
+      "reason": "You offer material and the position holds: taking it does not solve the opponent’s problems."
     },
     {
       "ply": 32,

@@ -6,7 +6,7 @@ import { loadAnalyzer } from './analysis/load';
 import { createAnalysisPool, createBrowserEngine } from './engine/browser';
 import type { Engine, Evaluation, Score } from './engine/types';
 import type { UciEngine } from './engine/uci';
-import { CATEGORY, CATEGORIES, type Category } from './classification/config';
+import { CATEGORY, CATEGORIES, CONFIG, type Category } from './classification/config';
 import { winPercent } from './classification/accuracy';
 import { fetchArchives, fetchGameByLink, fetchMonth, type PublicGame } from './chesscom/api';
 import { makeBookmarklet, readImport } from './chesscom/share';
@@ -22,9 +22,9 @@ import { annotatedPgn } from './training/pgn';
 import { formatClock, formatSpent, inTimeTrouble, moveTimes, parseTimeControl, readClocks, type MoveTime } from './training/clock';
 import { PHASES, gamePhases, phaseAccuracy } from './training/phases';
 import { extractPuzzles, pickThemed, puzzleStats, schedule, themePuzzle, trainingQueue, updateRating, TRAINABLE, type PuzzleRow, type TrainingPuzzle } from './training/puzzles';
-import { buildRecord, keyMoments, myColor, progressStats, recommendations, recommendedThemes, sortRecords, THEMES, type GameRecord, type Theme } from './training/insights';
+import { buildRecord, keyMoments, myColor, progressStats, recommendations, recommendedThemes, recordId, sortRecords, THEMES, TIME_CLASSES, type GameRecord, type Theme, type TimeClass } from './training/insights';
 import { extractConversion } from './training/conversion';
-import { addConversion, addPuzzles, allCards, allConversions, allLibrary, allPuzzles, allRecords, clearTraining, deleteCard, saveCards, saveConversion, saveLibrary, savePuzzle, saveRecord } from './training/store';
+import { addConversion, addPuzzles, allCards, allConversions, allLibrary, allPuzzles, allRecords, clearTraining, deleteCard, exportTraining, importTraining, readBackup, saveCards, saveConversion, saveLibrary, savePuzzle, saveRecord } from './training/store';
 import { fetchChessComGames } from './training/library';
 import { PLAY_EVENT, PlayController } from './training/play';
 import { GuessController } from './training/guess';
@@ -224,8 +224,7 @@ function startLive() {
     }
     if (active) { liveStatus = t('live.waitForGame'); update(); return; }
     if (!explorer) { liveStatus = t('live.loading'); update(); }
-    explorer ??= createBrowserEngine().catch(error => { explorer = undefined; throw error; });
-    const engine = await explorer;
+    const engine = await explorerEngine();
     if (controller.signal.aborted) return;
     liveStatus = t('live.calculating'); update();
     await engine.stream(position, LIVE_DEPTH, evaluation => { liveEval = evaluation; liveStatus = ''; update(); }, controller.signal);
@@ -388,7 +387,7 @@ function back() { if (variation) undoVariation(); else navigate(selected - 1); }
 $('#flip').onclick = () => { flipped = !flipped; board.flip(); playerStrip(); if (variation) renderVariation(); else refreshBoard(); };
 $('#review-next').onclick = () => navigate(selected + 1);
 $('#review-best').onclick = () => { if (variation) { if (liveEval?.bestMove) playVariation(liveEval.bestMove); return; } arrow = true; $('#arrow').classList.add('active'); $('#arrow').setAttribute('aria-pressed', 'true'); navigate(Math.max(0, selected - 1)); };
-$('#import-toggle').onclick = () => { $('#import-panel').hidden = !$('#import-panel').hidden; $('#import-toggle').setAttribute('aria-expanded', String(!$('#import-panel').hidden)); };
+$('#import-toggle').onclick = () => { const show = !!trainingView || $('#import-panel').hidden; if (trainingView) exitTraining(); $('#import-panel').hidden = !show; $('#import-toggle').setAttribute('aria-expanded', String(!$('#import-panel').hidden)); };
 $('#arrow').onclick = () => { arrow = !arrow; $('#arrow').classList.toggle('active', arrow); $('#arrow').setAttribute('aria-pressed', String(arrow)); if (variation) renderVariation(); else refreshBoard(); };
 $('#reset-variation').onclick = refreshBoard;
 document.addEventListener('keydown', event => {
@@ -512,13 +511,18 @@ function setStrip(bottom: Color, white: string, black: string) {
   }
   setEvalBar(); $('#board-grade').hidden = true;
 }
+/** The shared explorer engine, started again if a timeout stopped the previous one. */
+async function explorerEngine(): Promise<UciEngine> {
+  const current = explorer;
+  if (current && (await current.catch(() => undefined))?.stopped !== false && explorer === current) explorer = undefined;
+  return explorer ??= createBrowserEngine().catch(error => { explorer = undefined; throw error; });
+}
 /** Training modes share the explorer engine one search at a time; live variations are stopped first. */
 let explorerQueue: Promise<unknown> = Promise.resolve();
 function withExplorer<T>(work: (engine: UciEngine) => Promise<T>): Promise<T> {
   const run = explorerQueue.catch(() => undefined).then(async () => {
     live?.controller.abort(); await live?.done.catch(() => undefined); live = undefined;
-    explorer ??= createBrowserEngine().catch(error => { explorer = undefined; throw error; });
-    return work(await explorer);
+    return work(await explorerEngine());
   });
   explorerQueue = run; return run;
 }
@@ -704,13 +708,33 @@ async function openStoredGame(pgn: string, depth: number, ply = 0) {
   if (ply) navigate(ply);
   status(t('status.notCached'));
 }
+const PROGRESS_CLASS_KEY = 'openchess-progress-class';
 async function showProgress() {
   let records: GameRecord[] = []; let puzzles: TrainingPuzzle[] = [];
   try { [records, puzzles] = await Promise.all([allRecords(), allPuzzles()]); } catch { showError(t('error.indexedDb')); }
   if (trainingView !== 'progress') return;
+  const classes = TIME_CLASSES.map(name => ({ name, games: records.filter(r => r.timeClass === name).length })).filter(c => c.games);
+  const saved = readJson<TimeClass | ''>(PROGRESS_CLASS_KEY, ''); const timeClass = classes.length > 1 && classes.some(c => c.name === saved) ? saved : '';
+  if (timeClass) records = records.filter(r => r.timeClass === timeClass);
   const stats = progressStats(records); const counts = puzzleStats(puzzles);
   const view = $('#progress-view');
-  view.innerHTML = renderProgress({ stats, records, puzzles: counts, advice: recommendations(stats, counts.due), names: myNames().join(', ') });
+  view.innerHTML = renderProgress({ stats, records, puzzles: counts, advice: recommendations(stats, counts.due), names: myNames().join(', '), classes, timeClass });
+  view.querySelectorAll<HTMLElement>('[data-time-class]').forEach(button => button.onclick = () => { writeJson(PROGRESS_CLASS_KEY, button.dataset.timeClass); void showProgress(); });
+  view.querySelector('#backup-export')?.addEventListener('click', async () => {
+    try { download(`openchess-training-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ ...await exportTraining(), rating: readJson(RATING_KEY, null) }), 'application/json'); } catch { showError(t('error.indexedDb')); }
+  });
+  view.querySelector<HTMLInputElement>('#backup-import')?.addEventListener('change', async event => {
+    const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return;
+    let data: unknown; try { data = JSON.parse(await file.text()); } catch { /* reported below */ }
+    const stores = readBackup(data);
+    if (!stores) { showError(t('backup.invalid')); return; }
+    try {
+      const count = await importTraining(stores);
+      const rating = (data as { rating?: { rating?: unknown; played?: unknown } }).rating;
+      if (typeof rating?.rating === 'number' && typeof rating.played === 'number' && rating.played > puzzleRating().played) writeJson(RATING_KEY, { rating: rating.rating, played: rating.played });
+      showError(); await showProgress(); status(t('backup.imported', { count }));
+    } catch { showError(t('error.indexedDb')); }
+  });
   view.querySelector('#progress-train')?.addEventListener('click', () => enterTraining('puzzles'));
   view.querySelector<HTMLFormElement>('#names-form')!.onsubmit = event => { event.preventDefault(); saveNames($<HTMLInputElement>('#my-names').value); status(t('status.namesSaved')); void showProgress(); };
   view.querySelector('#reset-training')?.addEventListener('click', async () => {
@@ -766,13 +790,18 @@ document.querySelectorAll<HTMLButtonElement>('[data-train]').forEach(button => {
     const next = TRAIN_VIEWS[(TRAIN_VIEWS.indexOf(trainingView ?? 'puzzles') + step) % TRAIN_VIEWS.length]; enterTraining(next); $(`#tab-${next}`).focus();
   };
 });
-/** Analyses every listed game in turn (cached ones are reused) and feeds progress and puzzles. */
+/**
+ * Analyses every listed game in turn and feeds progress and puzzles. Games already in the user's progress at this
+ * depth (or deeper) and with the current rules are skipped, so a long month can be stopped and resumed.
+ */
 async function analyzeAll() {
   if (active) return;
   const games = [...publicGames]; const depth = Number($<HTMLSelectElement>('#depth').value);
   live?.controller.abort();
   const controller = new AbortController(); active = controller; setBusy(true); showError(); status();
-  let analyzed = 0; let cached = 0; let added = 0; let finished = false;
+  let analyzed = 0; let cached = 0; let added = 0; let failed = 0; let finished = false;
+  const known = new Set<string>();
+  try { for (const r of await allRecords()) if (r.rules === CONFIG.version && r.depth >= depth) known.add(r.id); } catch { /* IndexedDB unavailable */ }
   try {
     for (const [i, item] of games.entries()) {
       if (controller.signal.aborted) throw new DOMException(t('analysis.cancelled'), 'AbortError');
@@ -780,23 +809,30 @@ async function analyzeAll() {
       try { parsed = parseGame(item.pgn); } catch { continue; }
       const prefix = t('progress.batch', { n: i + 1, total: games.length, white: item.white.username, black: item.black.username });
       $<HTMLProgressElement>('#progress').value = i / games.length * 100; $('#progress-text').textContent = prefix;
+      if (known.has(recordId(parsed.pgn))) { cached++; continue; }
       let key: string | undefined; let result: Analysis | undefined;
       try { key = await cacheKey(parsed.pgn, depth); result = await readCache(key); } catch { key = undefined; }
       if (result) cached++;
       else {
         const { analyzeGame } = await loadAnalyzer(controller.signal);
         engine ??= await createAnalysisPool(controller.signal);
-        result = await analyzeGame(parsed, engine, depth, controller.signal, progress => {
-          $<HTMLProgressElement>('#progress').value = (i + progress.done / progress.total) / games.length * 100;
-          $('#progress-text').textContent = `${prefix} · ${Math.round(progress.done / progress.total * 100)}%`;
-        });
+        try {
+          result = await analyzeGame(parsed, engine, depth, controller.signal, progress => {
+            $<HTMLProgressElement>('#progress').value = (i + progress.done / progress.total) / games.length * 100;
+            $('#progress-text').textContent = `${prefix} · ${Math.round(progress.done / progress.total * 100)}%`;
+          });
+        } catch (error) {
+          if (controller.signal.aborted) throw error;
+          // Stockfish rarely gets stuck on a position and is stopped: leave that game out and go on with new engines.
+          engine.dispose(); engine = undefined; failed++; continue;
+        }
         if (key) { try { await writeCache(key, result); } catch { /* memory only */ } }
         analyzed++;
       }
       added += await recordTraining(result) ?? 0;
     }
     finished = true;
-    status(t('status.batchDone', { count: analyzed + cached, cached, puzzles: added }));
+    status(t('status.batchDone', { count: analyzed + cached, cached, puzzles: added }) + (failed ? t('status.batchFailed', { count: failed }) : ''));
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') status(t('status.batchCancelled', { count: analyzed + cached }));
     else showError(error instanceof Error ? error.message : t('error.analysis'));

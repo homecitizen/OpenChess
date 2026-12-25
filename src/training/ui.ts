@@ -8,8 +8,8 @@ import { gradeIcon } from '../ui/icons';
 import { playSound } from '../ui/appearance';
 import { INTERVALS, isCorrect, type Puzzle, type TrainingPuzzle } from './puzzles';
 import { PHASES } from './phases';
-import type { Advice, GameRecord, ProgressStats, Theme, ThemeAdvice } from './insights';
-import { sortRecords, THEME_GROUPS, THEMES } from './insights';
+import type { Advice, GameRecord, ProgressStats, Theme, ThemeAdvice, TimeClass } from './insights';
+import { ERROR_TAGS, sortRecords, THEME_GROUPS, THEMES, type ErrorTag } from './insights';
 
 const badge = (category: Puzzle['category']) => `<span class="grade-icon" title="${CATEGORY[category].label}">${gradeIcon(category)}</span>`;
 const coach = (content: string, tone = '') => `<div class="coach ${tone}"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble">${content}</div></div>`;
@@ -38,12 +38,13 @@ export interface SessionOptions {
 }
 
 type State = 'solving' | 'solved' | 'revealed';
-const THEME_TAGS = ['mate', 'fork', 'material', 'king'] as const;
 /** Runs a puzzle session on the main board. Only a first try without hints counts as solved. */
 export class Trainer {
   active = false;
   private queue: TrainingPuzzle[] = []; private index = 0; private options: SessionOptions = { exitLabel: 'trainer.back' };
   private state: State = 'solving'; private failed = false; private locked = false; private firstTry = 0;
+  /** Solved before it was due: practice that leaves the review date as it was. */
+  private early = false;
   private step = 0; private position = new Chess(); private lastMove?: string;
   private feedback = ''; private tone = ''; private timers: number[] = [];
   /** Free play after the puzzle: the moves made from `exploreFrom` and the pending engine reply. */
@@ -67,7 +68,7 @@ export class Trainer {
   private load() {
     const puzzle = this.puzzle;
     this.stopThinking(); this.explored = []; this.exploreFrom = '';
-    this.state = 'solving'; this.failed = false; this.locked = false; this.feedback = ''; this.tone = ''; this.step = 0;
+    this.state = 'solving'; this.failed = false; this.early = false; this.locked = false; this.feedback = ''; this.tone = ''; this.step = 0;
     this.position = new Chess(puzzle.fen); this.lastMove = puzzle.lastMove;
     this.host.setup(puzzle); this.showPosition();
     this.render();
@@ -162,6 +163,7 @@ export class Trainer {
   private async finish() {
     const puzzle = this.puzzle;
     if (!this.failed) this.firstTry++;
+    this.early = !this.failed && puzzle.due > Date.now();
     try { const next = await this.options.onResult?.(puzzle, !this.failed); if (next) this.queue[this.index] = next; } catch { /* storage blocked: the session still works */ }
     this.render();
   }
@@ -177,7 +179,7 @@ export class Trainer {
       const chips = puzzle.themes.filter(theme => (THEMES as string[]).includes(theme)).slice(0, 4).map(theme => `<span class="chip">${esc(t(`theme.${theme as Theme}`))}</span>`).join('');
       return `<p class="idea">${esc(t('trainer.themeSource', { rating: puzzle.rating }))}</p><div class="chips">${chips}</div>`;
     }
-    const tags = [t(`phase.${puzzle.phase}`), ...puzzle.tags.filter((tag): tag is typeof THEME_TAGS[number] => (THEME_TAGS as readonly string[]).includes(tag)).map(tag => t(`tag.${tag}`))];
+    const tags = [t(`phase.${puzzle.phase}`), ...puzzle.tags.filter((tag): tag is ErrorTag => (ERROR_TAGS as readonly string[]).includes(tag)).map(tag => t(`tag.${tag}`))];
     return `<p class="idea">${esc(t('trainer.context', { white: puzzle.white, black: puzzle.black }))}${puzzle.date ? ` · ${esc(puzzle.date)}` : ''}</p>
       <p class="trainer-played">${badge(puzzle.category)}<span>${esc(t('trainer.played', { move: puzzle.playedSan, category: CATEGORY[puzzle.category].label, loss: puzzle.loss.toFixed(1) }))}</span></p>
       <div class="chips">${tags.map(tag => `<span class="chip">${esc(tag)}</span>`).join('')}</div>`;
@@ -188,7 +190,7 @@ export class Trainer {
     const finished = this.state !== 'solving';
     const line = finished ? numberedLine(puzzle.fen, puzzle.solution, puzzle.kind === 'theme' ? 12 : 8) : '';
     const interval = this.options.showSchedule && finished ? INTERVALS[this.failed ? 0 : puzzle.box] : undefined;
-    const when = interval === undefined ? '' : interval < 86_400_000 ? t('trainer.nextSoon') : interval < 2 * 86_400_000 ? t('trainer.nextTomorrow') : t('trainer.nextDays', { days: Math.round(interval / 86_400_000) });
+    const when = interval === undefined ? '' : this.early ? t('trainer.early') : interval < 86_400_000 ? t('trainer.nextSoon') : interval < 2 * 86_400_000 ? t('trainer.nextTomorrow') : t('trainer.nextDays', { days: Math.round(interval / 86_400_000) });
     const rating = this.options.rating?.();
     const progress = this.queue.map((_, i) => `<span class="${i < this.index ? 'done' : i === this.index ? 'current' : ''}"></span>`).join('');
     view.innerHTML = `
@@ -259,20 +261,24 @@ function sparkline(values: number[]): string {
 }
 const bar = (label: string, value: number | null, extra = '') => `<div class="stat-bar"><span>${esc(label)}${extra}</span><div class="bar-track"><div class="bar-fill" style="width:${value ?? 0}%"></div></div><strong>${percent(value)}</strong></div>`;
 
-export interface ProgressInput { stats: ProgressStats; records: GameRecord[]; puzzles: { total: number; due: number; mastered: number }; advice: Advice[]; names: string }
+export interface ProgressInput { stats: ProgressStats; records: GameRecord[]; puzzles: { total: number; due: number; mastered: number }; advice: Advice[]; names: string;
+  /** Time controls with games, and the one shown ('' for all). */
+  classes?: { name: TimeClass; games: number }[]; timeClass?: TimeClass | '' }
 /** "My progress": accuracy trend, phases, recurring errors, openings, colours and study advice. */
-export function renderProgress({ stats, records, puzzles, advice, names }: ProgressInput): string {
+export function renderProgress({ stats, records, puzzles, advice, names, classes = [], timeClass = '' }: ProgressInput): string {
   const namesForm = `<form id="names-form" class="names-form"><label for="my-names">${esc(t('progress.names'))}</label><div class="inline-field"><input id="my-names" autocomplete="off" value="${esc(names)}" placeholder="${esc(t('progress.namesPlaceholder'))}"/><button class="secondary">${esc(t('progress.save'))}</button></div><p class="field-note">${esc(t('progress.namesNote'))}</p></form>`;
   const puzzleCard = `<div class="stat-card"><span>${esc(t('progress.puzzles'))}</span><strong>${puzzles.due}</strong><small>${esc(t('progress.puzzleStats', { mastered: puzzles.mastered, total: puzzles.total }))}</small></div>`;
   const adviceBlock = advice.length ? coach(`<p><strong>${esc(t('progress.advice'))}</strong></p><ul class="advice">${advice.map(a => `<li>${esc(t(a.key, a.vars))}</li>`).join('')}</ul>`) : '';
   const train = `<button id="progress-train" class="primary full big"${puzzles.total ? '' : ' disabled'}>${esc(puzzles.due ? t('progress.trainDue', { count: puzzles.due }) : t('progress.train'))}</button>`;
-  if (!stats.games) return `${adviceBlock || coach(`<p>${esc(t('progress.empty'))}</p>`)}${namesForm}<div class="stat-grid">${puzzleCard}</div>${train}`;
+  const backup = `<section class="progress-section"><h3>${esc(t('backup.title'))}</h3><p class="field-note">${esc(t('backup.note'))}</p><div class="trainer-actions"><button id="backup-export" class="secondary">${esc(t('backup.export'))}</button><label class="secondary button-link file-button">${esc(t('backup.import'))}<input id="backup-import" type="file" accept="application/json,.json"/></label></div></section>`;
+  const filter = classes.length > 1 ? `<div class="chips class-filter" role="group" aria-label="${esc(t('progress.timeClass'))}">${[{ name: '' as const, games: classes.reduce((sum, c) => sum + c.games, 0) }, ...classes].map(c => `<button class="chip" data-time-class="${c.name}" aria-pressed="${c.name === timeClass}">${esc(t(`timeClass.${c.name || 'all'}`))} · ${c.games}</button>`).join('')}</div>` : '';
+  if (!stats.games) return `${adviceBlock || coach(`<p>${esc(t('progress.empty'))}</p>`)}${namesForm}<div class="stat-grid">${puzzleCard}</div>${train}${backup}`;
   const delta = stats.recent !== null && stats.previous !== null ? stats.recent - stats.previous : null;
   const trend = delta === null ? '' : `<small class="${delta >= 0 ? 'up' : 'down'}">${esc(t(delta >= 0 ? 'progress.trendUp' : 'progress.trendDown', { delta: Math.abs(delta).toFixed(1) }))}</small>`;
-  const tagRows = (['material', 'mate', 'fork', 'king'] as const).filter(tag => stats.tags[tag]).map(tag => `<li><span>${esc(t(`tag.${tag}`))}</span><strong>${stats.tags[tag]}</strong></li>`).join('');
+  const tagRows = ERROR_TAGS.filter(tag => stats.tags[tag]).map(tag => `<li><span>${esc(t(`tag.${tag}`))}</span><strong>${stats.tags[tag]}</strong></li>`).join('');
   const color = (c: Color) => { const s = stats.byColor[c]; return `<div class="summary-row color-row"><span class="category-label">${esc(side(c))}</span><strong>${s.games}</strong><strong>${percent(s.accuracy)}</strong><strong>${s.score == null ? '—' : `${Math.round(s.score)}%`}</strong></div>`; };
   const recent = sortRecords(records).slice(-8).reverse();
-  return `${adviceBlock}${train}
+  return `${filter}${adviceBlock}${train}
     <div class="stat-grid">
       <div class="stat-card"><span>${esc(t('progress.games'))}</span><strong>${stats.games}</strong><small>${esc(t('progress.record', { w: stats.wins, d: stats.draws, l: stats.losses }))}</small></div>
       <div class="stat-card"><span>${esc(t('progress.accuracy'))}</span><strong>${percent(stats.accuracy)}</strong>${trend}</div>
@@ -286,5 +292,6 @@ export function renderProgress({ stats, records, puzzles, advice, names }: Progr
     ${stats.openings.length ? `<section class="progress-section"><h3>${esc(t('progress.openings'))}</h3><div class="summary-row color-row summary-head"><span></span><span>${esc(t('progress.games'))}</span><span>${esc(t('accuracy'))}</span><span>${esc(t('progress.score'))}</span></div>${stats.openings.map(o => `<div class="summary-row color-row"><span class="category-label opening-name" title="${esc(o.name)}">${esc(o.name)}</span><strong>${o.games}</strong><strong>${percent(o.accuracy)}</strong><strong>${o.score == null ? '—' : `${Math.round(o.score)}%`}</strong></div>`).join('')}</section>` : ''}
     <section class="progress-section"><h3>${esc(t('progress.recent'))}</h3>${recent.map(r => `<button class="game-option" data-record="${esc(r.id)}"><span><strong>${esc(side(r.color))}</strong> vs <strong>${esc(r.opponent)}</strong> · ${esc(t(`outcome.${r.result}`))}</span><span>${esc(new Date(`${r.date}T12:00:00`).toLocaleDateString(language()))} · ${esc(t('accuracy'))} ${percent(r.accuracy)}${r.opening ? ` · ${esc(r.opening)}` : ''}</span></button>`).join('')}</section>
     ${namesForm}
+    ${backup}
     <button id="reset-training" class="quiet full">${esc(t('progress.reset'))}</button>`;
 }

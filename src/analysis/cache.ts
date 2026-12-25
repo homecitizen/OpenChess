@@ -3,6 +3,7 @@ import { CONFIG } from '../classification/config';
 import { ENGINE_ID } from '../engine/uci';
 import type { Analysis } from './analyze';
 const DB = 'openchess-analysis';
+const MAX_ANALYSES = 100;
 export async function cacheKey(pgn: string, depth: number): Promise<string> {
   const bytes = new TextEncoder().encode(`${ENGINE_ID}|${CONFIG.version}|${depth}|${pgn}`);
   const hash = await crypto.subtle.digest('SHA-256', bytes);
@@ -15,12 +16,12 @@ export async function writeCache(key: string, value: Analysis): Promise<void> {
   try {
     const tx = db.transaction('analyses', 'readwrite');
     await tx.store.put(value, key);
-    // Bound disk use; keep the most recently written 20 complete analyses.
+    // Bound disk use; keep the most recent complete analyses (about 150 KB each).
     const keys = await tx.store.getAllKeys();
-    if (keys.length > 20) {
+    if (keys.length > MAX_ANALYSES) {
       const values = await tx.store.getAll() as Analysis[];
       const oldest = values.map((value, i) => ({ key: keys[i], time: value.createdAt })).sort((a, b) => a.time.localeCompare(b.time));
-      for (const entry of oldest.slice(0, keys.length - 20)) await tx.store.delete(entry.key);
+      for (const entry of oldest.slice(0, keys.length - MAX_ANALYSES)) await tx.store.delete(entry.key);
     }
     await tx.done;
   } finally { db.close(); }

@@ -1,14 +1,16 @@
 import { t, type MessageKey } from '../i18n';
-import type { Color } from 'chess.js';
+import { Chess, type Color } from 'chess.js';
 import type { EngineLine, Evaluation, Score } from '../engine/types';
 import { CONFIG, type Category } from './config';
 import { moveAccuracy, winLoss, winPercent } from './accuracy';
 import { openingFor, type Opening } from './openings';
-import { sacrificeSize } from './sacrifice';
+import { brilliantScore, material, pieceOffer, type PreviousMove } from './sacrifice';
 
 export interface ClassificationInput {
   before: Evaluation; afterFen: string; played: EngineLine; move: string; color: Color;
   previousOpponentLoss?: number; previousOpponentScore?: Score;
+  /** The opponent's move just before this one: an offer they already declined, or a recapture, is rarely Brilliant. */
+  previous?: PreviousMove;
 }
 export interface Grade { category: Category; loss: number; accuracy: number; sacrifice: number; opening?: Opening; reason: string; reasonKey?: MessageKey }
 const favorableMate = (s: Score, color: Color) => s.type === 'mate' && (color === 'w' ? s.value > 0 : s.value < 0);
@@ -36,12 +38,12 @@ export function classify(input: ClassificationInput): Grade {
   if (loss > CONFIG.loss.inaccuracy) return result('mistake', 'reason.mistake');
   if (loss > CONFIG.loss.good) return result('inaccuracy', 'reason.inaccuracy');
   const second = before.lines[1];
-  // "You should not be completely winning even if you didn't find the move": the best line that is not the played move.
-  const alternative = before.lines.find(l => l.moves[0] !== move);
-  const alternativeWin = alternative ? winPercent(alternative.score, color) : 100;
-  if (loss <= CONFIG.brilliant.maxLoss && alternativeWin < CONFIG.brilliant.maxBeforeWin && winPercent(played.score, color) >= CONFIG.brilliant.minAfterWin) {
-    const sacrifice = sacrificeSize(before.fen, move, played.moves);
-    if (sacrifice >= CONFIG.brilliant.minSacrifice) return result('brilliant', 'reason.brilliant', sacrifice);
+  // Brilliant: a sound move, not a reply to check, that offers a piece worth more than what it captures.
+  const win = winPercent(played.score, color);
+  if (loss <= CONFIG.brilliant.maxLoss && win >= CONFIG.brilliant.minAfterWin) {
+    const board = new Chess(before.fen);
+    const offer = board.isCheck() ? undefined : pieceOffer(before.fen, move, input.previous);
+    if (offer && offer.net > 0 && brilliantScore(offer, win, material(board, color)) >= 0) return result('brilliant', 'reason.brilliant', offer.net);
   }
   const bestWin = winPercent(best.score, color);
   const secondWin = second ? winPercent(second.score, color) : bestWin;

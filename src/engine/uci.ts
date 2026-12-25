@@ -25,6 +25,8 @@ export class UciEngine implements Engine {
     this.off = [transport.onLine(line => this.listeners.forEach(fn => fn(line.trim()))),
       transport.onError(error => this.fail(error))];
   }
+  /** True once disposed, aborted or timed out: the worker is gone and a new engine is needed. */
+  get stopped() { return this.dead; }
   private fail(error: Error) { this.errors.forEach(fn => fn(error)); }
   private exchange<T>(command: string, read: (line: string) => T | undefined, signal?: AbortSignal, timeout = this.timeoutMs): Promise<T> {
     if (this.dead || signal?.aborted) return Promise.reject(new DOMException(t('analysis.cancelled'), 'AbortError'));

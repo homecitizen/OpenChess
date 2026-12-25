@@ -3,7 +3,7 @@
   "depth": 16,
   "players": {
     "w": {
-      "accuracy": 89.29300294212942,
+      "accuracy": 81.78081268048125,
       "counts": {
         "brilliant": 0,
         "great": 1,
@@ -18,7 +18,7 @@
       }
     },
     "b": {
-      "accuracy": 16.903538883239968,
+      "accuracy": 8.145345623790579,
       "counts": {
         "brilliant": 0,
         "great": 0,

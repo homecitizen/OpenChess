@@ -16,7 +16,7 @@ Free, static chess game analyzer (Vite + TypeScript, no framework): Stockfish 19
 - Every UI string lives in `src/i18n.ts`: add the key to `en` and `es` (a missing Spanish key fails `tsc`). Vitest pins English; the main E2E suite runs in Spanish.
 - Code style is dense: long single-line functions and template-string HTML. Escape external values with `escapeHtml`.
 - `src/main.ts` wires the UI; logic goes in modules (`analysis/`, `classification/`, `training/`…) with unit tests in `tests/unit/`.
-- Training data is in IndexedDB `openchess-training`, separate from the analysis cache `openchess-analysis` (max 20 analyses). Do not bump the cache/rules version unless evaluations change.
+- Training data is in IndexedDB `openchess-training`, separate from the analysis cache `openchess-analysis` (max 100 analyses). Do not bump the cache/rules version unless evaluations change.
 - Aborting a `UciEngine` exchange terminates its worker. Training modes share the explorer engine through `withExplorer` in `main.ts` and ignore stale results instead of aborting. Analysis uses `EnginePool`; keep searches independent (Clear Hash, fresh position) so results stay identical to one engine.
 - Only bundle assets with GPL-compatible licences and no NonCommercial clause; record them in `THIRD_PARTY_NOTICES.md`.
 - Record non-obvious decisions at the top of `DECISIONS.md` (English). README and DECISIONS are in English.
