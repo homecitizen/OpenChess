@@ -13,7 +13,7 @@ describe('i18n', () => {
     expect(t('status.complete', { count: 7, depth: 16 })).toBe('Análisis completo · 7 medias jugadas · profundidad 16.');
   });
   it('keeps unknown placeholders visible instead of dropping them', () => {
-    expect(t('badge.depth')).toBe('DEPTH {depth}');
+    expect(t('badge.depth')).toBe('Depth {depth}');
   });
   it('translates category labels and module errors with the active language', () => {
     expect(CATEGORY.blunder.label).toBe('Blunder');

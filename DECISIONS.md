@@ -1,5 +1,14 @@
 # Decisions
 
+## Interface redesign, light and dark themes · 2026-12-26
+
+- The user asked for a redesign with a single written system and with the sources of their Spalliera website. Base: Apple Human Interface Guidelines. From apple-style-web (MIT, credited) come the greys, glass, easing, ink pill buttons, segmented control with a sliding thumb and range slider, reworked for a dense app. bowen31337/apple-design has no licence: only ideas (tracking by size, feedback on press), no code. Instrument Serif (OFL), also from that website, is used only for headlines and opening names.
+- The rules are at the top of `src/ui/style.css`: closed scales for spacing and type, two weights, breakpoints 600/840/1200. Colour belongs to the board and the move grades, so the main action is ink and green is left for links and focus. The previous chess.com-like look (charcoal, green 3D buttons, white speech bubbles with a knight) is gone, and decorative emoji were replaced by line icons drawn for the app.
+- Every colour is one `light-dark()` value, so both themes live in one place. The theme follows the system unless chosen in Appearance. `light-dark()` and `round()` need Chrome 125, Firefox 120 or Safari 17.5 (2024); older browsers are not supported any more.
+- White and Black keep their real colours in both themes (evaluation bar, chart, accuracy cards, scores), because there the colour is the information.
+- Summary: result, accuracies and “Start review” first; the button used to be under the whole table. Moves: the list goes before the engine lines, the “analysis complete” note leaves on the first move, and following the game scrolls only the list, not the panel or the page.
+- Accepted exceptions: board coordinates scale with the board; move rows are 32 px high with a mouse (44 px on touch); the white symbols inside the grade icons keep chess.com's familiar colours, with contrast below 3:1, and always have a text label or name.
+
 ## Labels by rating, Great and deeper sacrifices · rules version 6 · 2026-12-25
 
 - chess.com says its expected points depend on the player's rating, but not how. Replaying its published bands (2/5/10/20 pp) over 31,216 labelled moves of titled players reproduces 50% of its labels with Lichess's win curve and 79% with one twice as steep (k = 0.0075). At the other end, 438 chess.com accuracies of players rated 195–1214 are best explained by k = 0.0021. The app now interpolates between both by the rating in the PGN (`CONFIG.curve`). The titled ratings are not in the data: 2650 is an assumption, and everything between 1200 and that is interpolated. Below 1000 the curve stays flat, because the fit does not improve by lowering it.

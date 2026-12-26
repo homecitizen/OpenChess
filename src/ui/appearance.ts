@@ -28,8 +28,12 @@ const loaders: Record<Exclude<PieceSet, 'cburnett'>, () => Promise<unknown>> = {
   papercut: () => import('./pieces/papercut.css'), totoy: () => import('./pieces/totoy.css'),
 };
 
-export interface Appearance { board: Board; pieces: PieceSet; sound: boolean }
-const DEFAULT: Appearance = { board: 'wood', pieces: 'staunton', sound: true };
+/** `auto` follows the system; the others force one side of every `light-dark()` colour in style.css. */
+export const THEMES = ['auto', 'light', 'dark'] as const;
+export type Theme = typeof THEMES[number];
+
+export interface Appearance { board: Board; pieces: PieceSet; sound: boolean; theme: Theme }
+const DEFAULT: Appearance = { board: 'wood', pieces: 'staunton', sound: true, theme: 'auto' };
 
 export function readAppearance(): Appearance {
   try {
@@ -37,6 +41,7 @@ export function readAppearance(): Appearance {
     return {
       board: stored.board && stored.board in BOARDS ? stored.board : DEFAULT.board,
       pieces: stored.pieces && (PIECE_SETS as readonly string[]).includes(stored.pieces) ? stored.pieces : DEFAULT.pieces,
+      theme: stored.theme && (THEMES as readonly string[]).includes(stored.theme) ? stored.theme : DEFAULT.theme,
       sound: typeof stored.sound === 'boolean' ? stored.sound : DEFAULT.sound,
     };
   } catch { return { ...DEFAULT }; }
@@ -48,6 +53,8 @@ export function loadAllPieceSets(): Promise<unknown> { return Promise.all(PIECE_
 export async function applyAppearance(value: Appearance, save = true): Promise<void> {
   const [light, dark] = BOARDS[value.board];
   const root = document.documentElement;
+  if (value.theme === 'auto') delete root.dataset.scheme; else root.dataset.scheme = value.theme;
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach(meta => { meta.content = (value.theme === 'auto' ? meta.media.includes('dark') : value.theme === 'dark') ? '#000000' : '#f5f5f7'; });
   root.style.setProperty('--light-sq', light); root.style.setProperty('--dark-sq', dark);
   root.style.setProperty('--board-image', value.board === 'wood' ? `url("${woodBoard}")` : 'none');
   try { await loadPieceSet(value.pieces); } catch { /* keep the previous pieces if a chunk fails to load */ }

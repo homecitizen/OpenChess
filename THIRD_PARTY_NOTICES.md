@@ -8,6 +8,8 @@ OpenChess: GPL-3.0-or-later. Copyright (c) 2026 OpenChess contributors.
 - **idb 8.0.3**, Jake Archibald. ISC. https://github.com/jakearchibald/idb . License in the npm package.
 
 - **Inter** (variable font, via @fontsource-variable/inter), The Inter Project Authors. SIL Open Font License 1.1. https://github.com/rsms/inter
+- **Instrument Serif** (via @fontsource/instrument-serif), The Instrument Serif Project Authors. SIL Open Font License 1.1. https://github.com/Instrument/instrument-serif
+- **apple-style-web**, Axoineo. MIT. https://github.com/Axoineo/apple-style-web . Greys, glass, easing, pill buttons, segmented control and range slider in src/ui/style.css are adapted from its tokens. Licence at the end of this file.
 
 **Puzzle database:** themed exercises are a selection of 3,166 puzzles from the Lichess puzzle database (https://database.lichess.org/#puzzles), released under CC0. Selection criteria, source date and row format in src/data/puzzles-source.json; regenerate with `npm run update:puzzles` (scripts/prepare-puzzles.mjs).
 
@@ -31,4 +33,28 @@ CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ — the SVGs are unmodif
 
 The app's classification icons, colors and interface are original text/CSS; it is not affiliated with or endorsed by Chess.com or Lichess.
 
-The review layout and charcoal/green palette follow the user's visual references; no Chess.com board texture, proprietary pieces, coach illustration, logo or player avatars are bundled.
+No Chess.com board texture, proprietary pieces, coach illustration, logo or player avatars are bundled.
+
+## apple-style-web licence
+
+MIT License
+
+Copyright (c) 2026 Axoineo
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

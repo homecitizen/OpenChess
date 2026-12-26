@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import type { Evaluation } from '../engine/types';
 import { numberedLine, sanLine } from '../chess/game';
 import type { ReviewBoard } from '../ui/board';
+import { symbol } from '../ui/icons';
 import { escapeHtml as esc } from '../ui/dom';
 import { playSound } from '../ui/appearance';
 import type { GameRecord } from './insights';
@@ -131,7 +132,7 @@ export class RepertoireView {
     const intro = !own.length
       ? root ? `<p class="idea">${esc(t('rep.buildIntro', { games: root }))}</p><button id="rep-build" class="primary full">${esc(t('rep.build'))}</button>`
         : `<p class="idea">${esc(t(this.records ? 'rep.noGamesColor' : 'rep.noGames'))}</p>`
-      : `<button id="rep-drill" class="primary full big"${own.length ? '' : ' disabled'}>${esc(due ? t('rep.drillDue', { due }) : t('rep.drillAll', { count: own.length }))}</button>`;
+      : `<button id="rep-drill" class="primary full"${own.length ? '' : ' disabled'}>${esc(due ? t('rep.drillDue', { due }) : t('rep.drillAll', { count: own.length }))}</button>`;
     const rowHtml = (r: Row) => `<div class="rep-move${r.mine ? ' mine' : ''}" role="listitem">
         <button class="rep-san" data-go="${esc(r.uci)}">${r.mine ? '★ ' : ''}${esc(r.san)}</button>
         <span class="rep-info">${r.games ? `<span title="${esc(t('rep.gamesTitle'))}">${esc(t('rep.games', { count: r.games }))} · ${percent(r.points, r.decided)}</span>` : ''}${r.errors ? `<span class="rep-warn" title="${esc(t('rep.errorsTitle'))}">⚠ ${r.errors}</span>` : ''}${r.engine ? `<span class="rep-engine">SF ${esc(r.engine)}</span>` : ''}${r.book ? `<span class="rep-book" title="${esc(r.book)}">▤ ${esc(r.book)}</span>` : ''}</span>
@@ -146,7 +147,7 @@ export class RepertoireView {
       ${intro}
       ${openingList}
       <div class="rep-node">
-        <div class="rep-path"><button id="rep-start" class="quiet" title="${esc(t('rep.startTitle'))}"${this.path.length ? '' : ' disabled'}>⟲</button><button id="rep-back" class="quiet" title="${esc(t('rep.backTitle'))}"${this.path.length ? '' : ' disabled'}>←</button><span>${esc(this.path.length ? lineOf(this.path) : t('rep.startPosition'))}</span></div>
+        <div class="rep-path"><button id="rep-start" class="round" title="${esc(t('rep.startTitle'))}" aria-label="${esc(t('rep.startTitle'))}"${this.path.length ? '' : ' disabled'}>${symbol('restart')}</button><button id="rep-back" class="round" title="${esc(t('rep.backTitle'))}" aria-label="${esc(t('rep.backTitle'))}"${this.path.length ? '' : ' disabled'}>${symbol('back')}</button><span>${esc(this.path.length ? lineOf(this.path) : t('rep.startPosition'))}</span></div>
         ${name ? `<p class="rep-opening">${esc(name)}</p>` : ''}
         <p class="rep-turn">${esc(mine ? card ? t('rep.yourMove', { move: card.san }) : t('rep.chooseMove') : t('rep.theirMove'))}</p>
         ${table}
@@ -277,8 +278,8 @@ export class RepertoireView {
     const progress = this.queue.map((_, i) => `<span class="${i < this.index ? 'done' : i === this.index ? 'current' : ''}"></span>`).join('');
     view.innerHTML = `<div class="trainer-meta"><span>${esc(t('rep.counter', { n: this.index + 1, total: this.queue.length }))}</span><span>${esc(card.color === 'w' ? t('rep.asWhite') : t('rep.asBlack'))}</span></div>
       <div class="session-dots" aria-hidden="true">${progress}</div>
-      <div class="coach"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble"><div class="detail-heading"><span class="turn-dot ${card.color === 'w' ? 'white' : 'black'}"></span><strong>${esc(t('rep.drillPrompt'))}</strong></div>${this.drillOpening(card)}<p class="idea">${esc(card.line.length ? lineOf(card.line) : t('rep.startPosition'))}</p></div></div>
-      ${this.message ? `<div class="coach feedback ${this.tone}"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble"><p><strong>${esc(this.message)}</strong></p>${when ? `<p class="idea">${esc(when)}</p>` : ''}</div></div>` : ''}
+      <div class="coach"><div class="bubble"><div class="detail-heading"><span class="turn-dot ${card.color === 'w' ? 'white' : 'black'}"></span><strong>${esc(t('rep.drillPrompt'))}</strong></div>${this.drillOpening(card)}<p class="idea">${esc(card.line.length ? lineOf(card.line) : t('rep.startPosition'))}</p></div></div>
+      ${this.message ? `<div class="coach feedback ${this.tone}"><div class="bubble"><p><strong>${esc(this.message)}</strong></p>${when ? `<p class="idea">${esc(when)}</p>` : ''}</div></div>` : ''}
       <div class="trainer-actions">${this.answered
         ? `<button id="rep-next" class="primary">${esc(this.index + 1 < this.queue.length ? t('rep.next') : t('trainer.finish'))}</button>`
         : `<button id="rep-hint" class="secondary">${esc(t('trainer.hint'))}</button><button id="rep-reveal" class="secondary">${esc(t('rep.show'))}</button>`}</div>
@@ -293,7 +294,7 @@ export class RepertoireView {
   private renderDrillDone() {
     const total = this.queue.length; const share = total ? this.firstTry / total : 0;
     this.host.view.innerHTML = `<div class="session-result"><div class="result-ring" style="--share:${share}"><strong>${this.firstTry}/${total}</strong></div>
-      <div class="coach feedback success"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble"><p><strong>${esc(t('rep.drillDone', { solved: this.firstTry, total }))}</strong></p><p class="idea">${esc(t('rep.drillTip'))}</p></div></div></div>
+      <div class="coach feedback success"><div class="bubble"><p><strong>${esc(t('rep.drillDone', { solved: this.firstTry, total }))}</strong></p><p class="idea">${esc(t('rep.drillTip'))}</p></div></div></div>
       <button id="rep-exit" class="primary full">${esc(t('rep.backTree'))}</button>`;
     this.host.view.querySelector('#rep-exit')!.addEventListener('click', () => this.explore(this.path));
   }

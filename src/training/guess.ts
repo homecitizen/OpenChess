@@ -119,8 +119,8 @@ export class GuessController {
     if (done && this.results.length) { this.renderDone(); return; }
     const recent = numberedLine(analysis.game.positions[Math.max(0, this.index - 6)].fen, analysis.game.positions[this.index].moves.slice(Math.max(0, this.index - 6)), 6);
     view.innerHTML = `<div class="trainer-meta"><span>${esc(t('guess.progress', { n: Math.min(ownMoves, this.results.length + (this.waiting ? 1 : 0)), total: ownMoves }))}</span><span>${esc(t('guess.score', { points: total, max }))}</span></div>
-      <div class="coach"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble"><div class="detail-heading"><span class="turn-dot ${this.color === 'w' ? 'white' : 'black'}"></span><strong>${esc(this.waiting ? t('guess.prompt', { side: this.color === 'w' ? t('side.white') : t('side.black') }) : t('guess.title'))}</strong></div>${recent ? `<p class="idea">${esc(recent)}</p>` : ''}${note ? `<p class="idea thinking">${esc(note)}</p>` : ''}</div></div>
-      ${this.feedback ? `<div class="coach feedback"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble">${this.feedback}</div></div>` : ''}
+      <div class="coach"><div class="bubble"><div class="detail-heading"><span class="turn-dot ${this.color === 'w' ? 'white' : 'black'}"></span><strong>${esc(this.waiting ? t('guess.prompt', { side: this.color === 'w' ? t('side.white') : t('side.black') }) : t('guess.title'))}</strong></div>${recent ? `<p class="idea">${esc(recent)}</p>` : ''}${note ? `<p class="idea thinking">${esc(note)}</p>` : ''}</div></div>
+      ${this.feedback ? `<div class="coach feedback"><div class="bubble">${this.feedback}</div></div>` : ''}
       <div class="trainer-actions">${this.waiting
         ? `<button id="guess-skip" class="secondary"${this.busy ? ' disabled' : ''}>${esc(t('guess.skip'))}</button>`
         : `<button id="guess-next" class="primary">${esc(this.index >= analysis.game.moves.length ? t('guess.finish') : t('guess.continue'))}</button>`}</div>
@@ -134,7 +134,7 @@ export class GuessController {
     const matched = this.results.filter(r => r.matched).length; const better = this.results.filter(r => r.better).length;
     const share = max ? total / max : 0;
     this.host.view.innerHTML = `<div class="session-result"><div class="result-ring" style="--share:${share}"><strong>${Math.round(share * 100)}%</strong></div>
-      <div class="coach feedback success"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble"><p><strong>${esc(t('guess.done', { points: total, max }))}</strong></p><p class="idea">${esc(t('guess.doneDetail', { matched, total: this.results.length, better }))}</p></div></div></div>
+      <div class="coach feedback success"><div class="bubble"><p><strong>${esc(t('guess.done', { points: total, max }))}</strong></p><p class="idea">${esc(t('guess.doneDetail', { matched, total: this.results.length, better }))}</p></div></div></div>
       <div class="trainer-actions"><button id="guess-again" class="primary">${esc(t('guess.again'))}</button><button id="guess-review" class="secondary">${esc(t('guess.review'))}</button></div>
       <button id="guess-exit" class="quiet full">${esc(t('guess.exit'))}</button>`;
     this.host.view.querySelector('#guess-again')!.addEventListener('click', () => this.start(this.analysis!, this.color));

@@ -4,7 +4,7 @@ import { CATEGORY } from '../classification/config';
 import { numberedLine, sanLine } from '../chess/game';
 import type { ReviewBoard } from '../ui/board';
 import { escapeHtml as esc } from '../ui/dom';
-import { gradeIcon } from '../ui/icons';
+import { gradeIcon, symbol, type SymbolName } from '../ui/icons';
 import { playSound } from '../ui/appearance';
 import { INTERVALS, isCorrect, type Puzzle, type TrainingPuzzle } from './puzzles';
 import { PHASES } from './phases';
@@ -12,7 +12,7 @@ import type { Advice, GameRecord, ProgressStats, Theme, ThemeAdvice, TimeClass }
 import { ERROR_TAGS, sortRecords, THEME_GROUPS, THEMES, type ErrorTag } from './insights';
 
 const badge = (category: Puzzle['category']) => `<span class="grade-icon" title="${CATEGORY[category].label}">${gradeIcon(category)}</span>`;
-const coach = (content: string, tone = '') => `<div class="coach ${tone}"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble">${content}</div></div>`;
+const coach = (content: string, tone = '') => `<div class="coach ${tone}"><div class="bubble">${content}</div></div>`;
 const side = (color: Color) => color === 'w' ? t('side.white') : t('side.black');
 const percent = (value: number | null | undefined) => value == null ? '—' : `${value.toFixed(1)}%`;
 
@@ -234,30 +234,35 @@ export class Trainer {
 export interface HubInput { due: number; total: number; mastered: number; rating: number; played: number; recommended: ThemeAdvice[]; failedThemes: number }
 /** Exercise menu: the user's own due puzzles, themes picked from their errors, then every theme. */
 export function renderHub(input: HubInput): string {
-  const card = (theme: Theme, reason?: string) => `<button class="theme-card${reason ? ' recommended' : ''}" data-theme="${theme}"><span class="theme-icon" aria-hidden="true">${THEME_ICON[theme] ?? '♟'}</span><span class="theme-text"><strong>${esc(t(`theme.${theme}`))}</strong><small>${esc(reason ?? t(`themeInfo.${theme}`))}</small></span></button>`;
+  const card = (theme: Theme, reason?: string) => `<button class="theme-card${reason ? ' recommended' : ''}" data-theme="${theme}"><span class="theme-icon" aria-hidden="true">${themeIcon(theme)}</span><span class="theme-text"><strong>${esc(t(`theme.${theme}`))}</strong><small>${esc(reason ?? t(`themeInfo.${theme}`))}</small></span></button>`;
   return `
     <div class="hub-hero">
       <div><span class="eyebrow">${esc(t('hub.yourPuzzles'))}</span><strong class="hero-number">${input.due}</strong><span>${esc(t('hub.dueToday'))}</span></div>
       <div class="hero-side"><span>${esc(t('hub.rating'))}</span><strong>${input.rating}</strong><small>${esc(t('hub.ratingNote', { count: input.played }))}</small></div>
     </div>
-    <button id="hub-due" class="primary full big"${input.total ? '' : ' disabled'}>${esc(input.due ? t('hub.trainDue', { count: input.due }) : input.total ? t('hub.trainExtra') : t('hub.noOwn'))}</button>
+    <button id="hub-due" class="primary full"${input.total ? '' : ' disabled'}>${esc(input.due ? t('hub.trainDue', { count: input.due }) : input.total ? t('hub.trainExtra') : t('hub.noOwn'))}</button>
     <p class="field-note">${esc(t('hub.ownNote', { mastered: input.mastered, total: input.total, failed: input.failedThemes }))}</p>
     <section class="hub-section"><h3>${esc(t('hub.forYou'))}</h3><div class="theme-grid">${input.recommended.map(r => card(r.theme, t(r.reason, { count: r.count ?? 0 }))).join('')}</div></section>
     ${(Object.keys(THEME_GROUPS) as (keyof typeof THEME_GROUPS)[]).map(group => `<section class="hub-section"><h3>${esc(t(`themeGroup.${group}`))}</h3><div class="theme-grid compact">${THEME_GROUPS[group].map(theme => card(theme)).join('')}</div></section>`).join('')}
     <p class="field-note">${esc(t('hub.credit'))}</p>`;
 }
-const THEME_ICON: Partial<Record<Theme, string>> = {
-  hangingPiece: '♙', trappedPiece: '⛓', fork: '♘', pin: '📌', skewer: '⇶', discoveredAttack: '⚡', doubleCheck: '‼', deflection: '↪', attraction: '🧲', sacrifice: '🔥', quietMove: '🤫',
-  mateIn1: '#1', mateIn2: '#2', mateIn3: '#3', backRankMate: '▁', smotheredMate: '♞', exposedKing: '♔', kingsideAttack: '⚔', defensiveMove: '🛡',
-  opening: '📖', middlegame: '♜', endgame: '♚', rookEndgame: '♖', pawnEndgame: '♙', promotion: '♕', zugzwang: '⏳', short: '⏱',
+/** Drawn symbols; the rest use a chess piece or the usual notation. */
+const THEME_SYMBOL: Partial<Record<Theme, SymbolName>> = {
+  trappedPiece: 'cage', pin: 'pin', skewer: 'skewer', discoveredAttack: 'bolt', deflection: 'deflect', attraction: 'magnet', sacrifice: 'flame', quietMove: 'dots',
+  backRankMate: 'rank', kingsideAttack: 'swords', defensiveMove: 'shield', opening: 'book', zugzwang: 'hourglass', short: 'clock',
 };
+const THEME_GLYPH: Partial<Record<Theme, string>> = {
+  hangingPiece: '♙', fork: '♘', doubleCheck: '++', mateIn1: '#1', mateIn2: '#2', mateIn3: '#3', smotheredMate: '♞', exposedKing: '♔',
+  middlegame: '♜', endgame: '♚', rookEndgame: '♖', pawnEndgame: '♙', promotion: '♕',
+};
+const themeIcon = (theme: Theme) => { const name = THEME_SYMBOL[theme]; return name ? symbol(name) : THEME_GLYPH[theme] ?? '♟'; };
 
 function sparkline(values: number[]): string {
   if (values.length < 2) return '';
   const width = 300; const height = 60; const min = Math.max(0, Math.min(...values) - 5); const max = Math.min(100, Math.max(...values) + 5);
   const x = (i: number) => i / (values.length - 1) * width; const y = (v: number) => height - (v - min) / Math.max(1, max - min) * height;
   const path = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="${esc(t('progress.trendAria', { values: values.map(v => v.toFixed(0)).join(', ') }))}"><path d="${path}" fill="none" stroke="#81b64c" stroke-width="2.5" vector-effect="non-scaling-stroke"/>${values.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="#81b64c" vector-effect="non-scaling-stroke"/>`).join('')}</svg>`;
+  return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="${esc(t('progress.trendAria', { values: values.map(v => v.toFixed(0)).join(', ') }))}"><path class="trend" d="${path}" vector-effect="non-scaling-stroke"/></svg>`;
 }
 const bar = (label: string, value: number | null, extra = '') => `<div class="stat-bar"><span>${esc(label)}${extra}</span><div class="bar-track"><div class="bar-fill" style="width:${value ?? 0}%"></div></div><strong>${percent(value)}</strong></div>`;
 
@@ -269,7 +274,7 @@ export function renderProgress({ stats, records, puzzles, advice, names, classes
   const namesForm = `<form id="names-form" class="names-form"><label for="my-names">${esc(t('progress.names'))}</label><div class="inline-field"><input id="my-names" autocomplete="off" value="${esc(names)}" placeholder="${esc(t('progress.namesPlaceholder'))}"/><button class="secondary">${esc(t('progress.save'))}</button></div><p class="field-note">${esc(t('progress.namesNote'))}</p></form>`;
   const puzzleCard = `<div class="stat-card"><span>${esc(t('progress.puzzles'))}</span><strong>${puzzles.due}</strong><small>${esc(t('progress.puzzleStats', { mastered: puzzles.mastered, total: puzzles.total }))}</small></div>`;
   const adviceBlock = advice.length ? coach(`<p><strong>${esc(t('progress.advice'))}</strong></p><ul class="advice">${advice.map(a => `<li>${esc(t(a.key, a.vars))}</li>`).join('')}</ul>`) : '';
-  const train = `<button id="progress-train" class="primary full big"${puzzles.total ? '' : ' disabled'}>${esc(puzzles.due ? t('progress.trainDue', { count: puzzles.due }) : t('progress.train'))}</button>`;
+  const train = `<button id="progress-train" class="primary full"${puzzles.total ? '' : ' disabled'}>${esc(puzzles.due ? t('progress.trainDue', { count: puzzles.due }) : t('progress.train'))}</button>`;
   const backup = `<section class="progress-section"><h3>${esc(t('backup.title'))}</h3><p class="field-note">${esc(t('backup.note'))}</p><div class="trainer-actions"><button id="backup-export" class="secondary">${esc(t('backup.export'))}</button><label class="secondary button-link file-button">${esc(t('backup.import'))}<input id="backup-import" type="file" accept="application/json,.json"/></label></div></section>`;
   const filter = classes.length > 1 ? `<div class="chips class-filter" role="group" aria-label="${esc(t('progress.timeClass'))}">${[{ name: '' as const, games: classes.reduce((sum, c) => sum + c.games, 0) }, ...classes].map(c => `<button class="chip" data-time-class="${c.name}" aria-pressed="${c.name === timeClass}">${esc(t(`timeClass.${c.name || 'all'}`))} · ${c.games}</button>`).join('')}</div>` : '';
   if (!stats.games) return `${adviceBlock || coach(`<p>${esc(t('progress.empty'))}</p>`)}${namesForm}<div class="stat-grid">${puzzleCard}</div>${train}${backup}`;

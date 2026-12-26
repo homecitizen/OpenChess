@@ -13,7 +13,8 @@ import { makeBookmarklet, readImport } from './chesscom/share';
 import { ReviewBoard } from './ui/board';
 import { renderChart } from './ui/chart';
 import { $, escapeHtml as esc } from './ui/dom';
-import { gradeIcon } from './ui/icons';
+import { gradeIcon, symbol } from './ui/icons';
+import { slideThumb } from './ui/segments';
 import opera from '../examples/opera.pgn?raw';
 import scholars from '../examples/scholars-mate.pgn?raw';
 import { explainMove } from './explanations/explain';
@@ -31,8 +32,9 @@ import { GuessController } from './training/guess';
 import { RepertoireView } from './training/repertoire-ui';
 import { Trainer, renderHub, renderProgress } from './training/ui';
 import '@fontsource-variable/inter';
+import '@fontsource/instrument-serif';
 import './ui/style.css';
-import { BOARDS, PIECE_SETS, applyAppearance, loadAllPieceSets, readAppearance, type Board, type PieceSet } from './ui/appearance';
+import { BOARDS, PIECE_SETS, THEMES as COLOR_THEMES, applyAppearance, loadAllPieceSets, readAppearance, type Board, type PieceSet, type Theme as ColorTheme } from './ui/appearance';
 
 /** Training sections, in tab order. */
 const TRAIN_VIEWS = ['puzzles', 'openings', 'play', 'guess', 'progress'] as const;
@@ -42,7 +44,9 @@ document.documentElement.lang = language();
 document.title = t('meta.title');
 document.querySelector('meta[name="description"]')?.setAttribute('content', t('meta.description'));
 $('#app').innerHTML = `
-<header class="topbar"><a class="brand" href="./" aria-label="${t('brand.home')}"><span class="brand-mark">♞</span>open<span>chess</span></a><div class="header-actions"><span class="top-note"><span class="live-dot"></span>${t('top.note')}</span><div class="lang-switch" role="group" aria-label="${t('header.language')}">${LANGS.map(l => `<button data-lang="${l}" aria-pressed="${l === language()}" lang="${l}">${l.toUpperCase()}</button>`).join('')}</div><button id="train-toggle" class="quiet nav-pill" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 6.1 6.4.5-4.9 4.2 1.5 6.3L12 15.8 6.4 19.1l1.5-6.3L3 8.6l6.4-.5z"/></svg>${t('header.train')}</button><button id="appearance-toggle" class="quiet icon-only" aria-haspopup="dialog" title="${t('header.appearance')}" aria-label="${t('header.appearance')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.8-1.7H16a5 5 0 005-5c0-4-4-7.2-9-7.2zM6.5 12.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm3 4a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/></svg></button><button id="import-toggle" class="quiet" aria-expanded="true">${t('header.import')}</button><button id="help-toggle" class="quiet">${t('header.help')}</button></div></header>
+<header class="topbar"><div class="brand-row"><a class="brand" href="./" aria-label="${t('brand.home')}"><span class="brand-mark" aria-hidden="true">♞</span><span>open<b>chess</b></span></a><span class="top-note">${t('top.note')}</span></div>
+<div class="segments mode-switch" role="group" aria-label="${t('header.mode')}"><button id="mode-analyze" aria-pressed="true">${t('header.analyze')}</button><button id="train-toggle" aria-pressed="false">${t('header.train')}</button></div>
+<div class="header-actions"><button id="import-toggle" class="quiet" aria-expanded="true">${symbol('plus')}<span>${t('header.import')}</span></button><button id="help-toggle" class="quiet">${symbol('help')}<span>${t('header.help')}</span></button><button id="appearance-toggle" class="round" aria-haspopup="dialog" title="${t('header.appearance')}" aria-label="${t('header.appearance')}">${symbol('palette')}</button><div class="lang-switch" role="group" aria-label="${t('header.language')}">${LANGS.map(l => `<button data-lang="${l}" aria-pressed="${l === language()}" lang="${l}">${l.toUpperCase()}</button>`).join('')}</div></div></header>
 <main class="workspace">
   <section class="board-column" aria-label="${t('board.region')}">
     <div class="player-strip top-player"><div class="avatar black-avatar">♚</div><div class="player-name"><strong id="top-player">${t('side.black')}</strong><span id="top-rating">${t('side.black')}</span></div><span id="top-accuracy" class="player-accuracy" title="${t('accuracy')}">—</span></div>
@@ -50,35 +54,39 @@ $('#app').innerHTML = `
     <div class="player-strip bottom-player"><div class="avatar white-avatar">♔</div><div class="player-name"><strong id="bottom-player">${t('side.white')}</strong><span id="bottom-rating">${t('side.white')}</span></div><span id="bottom-accuracy" class="player-accuracy" title="${t('accuracy')}">—</span></div>
   </section>
   <aside id="review-panel" class="review-panel" aria-label="${t('review.region')}">
-    <div class="panel-header"><span class="panel-title">${gradeIcon('best')}<h2>${t('review.title')}</h2></span><span id="depth-badge" class="tag">${t('badge.ownPace')}</span></div>
+    <div class="panel-header"><span class="panel-title"><h2>${t('review.title')}</h2></span><span id="depth-badge" class="tag">${t('badge.ownPace')}</span></div>
     <div class="panel-body">
       <section id="help" class="help-panel" hidden><h3>${t('help.title')}</h3><p>${t('help.p1')}</p><p>${t('help.p2')}</p><p>${t('help.p3')}</p><div class="help-actions"><a href="./extension/chrome.zip" download>${t('help.chrome')}</a><a href="./extension/firefox.zip" download>${t('help.firefox')}</a><a id="bookmarklet" href="#">${t('help.bookmarklet')}</a><button id="clear-cache" class="quiet">${t('help.clearCache')}</button></div><p class="field-note">${t('help.disclaimer')}</p></section>
       <section id="import-panel" class="import-panel">
-        <div class="tabs" role="tablist" aria-label="${t('import.source')}"><button role="tab" id="tab-pgn" aria-selected="true" aria-controls="input-pgn" data-tab="pgn">${t('import.tabPgn')}</button><button role="tab" id="tab-link" aria-selected="false" aria-controls="input-link" data-tab="link">${t('import.tabLink')}</button><button role="tab" id="tab-user" aria-selected="false" aria-controls="input-user" data-tab="user">${t('import.tabUser')}</button></div>
+        <p class="headline">${t('empty.title')} <span>${t('empty.titleRest')}</span></p>
+        <div class="segments" role="tablist" aria-label="${t('import.source')}"><button role="tab" id="tab-pgn" aria-selected="true" aria-controls="input-pgn" data-tab="pgn">${t('import.tabPgn')}</button><button role="tab" id="tab-link" aria-selected="false" aria-controls="input-link" data-tab="link">${t('import.tabLink')}</button><button role="tab" id="tab-user" aria-selected="false" aria-controls="input-user" data-tab="user">${t('import.tabUser')}</button></div>
         <div id="input-pgn" class="input-view" role="tabpanel" aria-labelledby="tab-pgn"><label for="pgn" class="sr-only">${t('import.pgnLabel')}</label><textarea id="pgn" spellcheck="false" placeholder='[White "${t('import.pgnPlaceholderWhite')}"]&#10;[Black "${t('import.pgnPlaceholderBlack')}"]&#10;&#10;1. e4 e5 2. Nf3 Nc6 3. Bb5…'></textarea><div class="example-row"><span>${t('import.examples')}</span><button id="example-opera" class="text-link">${t('import.exampleOpera')}</button><button id="example-mate" class="text-link">${t('import.exampleMate')}</button></div></div>
         <div id="input-link" class="input-view" role="tabpanel" aria-labelledby="tab-link" hidden><label for="game-url">${t('import.linkLabel')}</label><input id="game-url" type="url" placeholder="https://www.chess.com/game/live/…"/><label for="link-user">${t('import.linkUser')}</label><input id="link-user" autocomplete="off" placeholder="${t('import.linkUserPlaceholder')}"/><label for="link-month">${t('import.linkMonth')}</label><input id="link-month" type="month"/><p class="field-note">${t('import.linkNote')}</p><button id="load-link" class="secondary full">${t('import.loadLink')}</button></div>
         <div id="input-user" class="input-view" role="tabpanel" aria-labelledby="tab-user" hidden><div class="field-grid"><div><label for="username">${t('import.username')}</label><input id="username" autocomplete="off" placeholder="${t('import.usernamePlaceholder')}"/></div><div><label for="month">${t('import.month')}</label><input id="month" type="month"/></div></div><button id="load-user" class="secondary full">${t('import.searchGames')}</button><div id="games" class="game-picker"></div></div>
         <div class="depth-row"><label for="depth">${t('import.depth')}</label><select id="depth" aria-label="${t('import.depthAria')}">${([8, 12, 16, 20, 24] as const).map(d => `<option value="${d}"${d === 16 ? ' selected' : ''}>${t(`depth.${d}`)}</option>`).join('')}</select></div>
-        <button id="analyze" class="primary full big" aria-label="${t('import.analyze')}">${t('import.analyze')}</button>
+        <button id="analyze" class="primary full" aria-label="${t('import.analyze')}">${t('import.analyze')}</button>
       </section>
       <div id="status" class="status" role="status" aria-live="polite" hidden></div><div id="error" class="error" role="alert" hidden></div>
       <section id="progress-panel" class="progress-panel" hidden><div class="section-label"><strong>${t('progress.searching')}</strong><button id="cancel" class="quiet">${t('progress.cancel')}</button></div><progress id="progress" max="100" value="0"></progress><p id="progress-text">${t('progress.preparing')}</p></section>
-      <div id="review-empty" class="review-empty"><div class="coach"><div class="coach-avatar">♞</div><div class="bubble">${t('empty.coach')}</div></div><div class="category-preview">${(['brilliant', 'great', 'best', 'mistake', 'miss', 'blunder'] as const).map(c => badge(c)).join('')}</div></div>
-      <div id="review-tabs" class="tabs review-tabs" role="tablist" aria-label="${t('review.view')}" hidden><button id="tab-summary" role="tab" aria-selected="true" aria-controls="summary">${t('review.summary')}</button><button id="tab-moves" role="tab" aria-selected="false" aria-controls="review-content">${t('review.moves')}</button></div>
+      <div id="review-empty" class="review-empty"><div class="coach"><div class="bubble">${t('empty.coach')}</div></div><div class="category-preview">${(['brilliant', 'great', 'best', 'mistake', 'miss', 'blunder'] as const).map(c => badge(c)).join('')}</div></div>
+      <div id="review-tabs" class="segments review-tabs" role="tablist" aria-label="${t('review.view')}" hidden><button id="tab-summary" role="tab" aria-selected="true" aria-controls="summary">${t('review.summary')}</button><button id="tab-moves" role="tab" aria-selected="false" aria-controls="review-content">${t('review.moves')}</button></div>
       <section class="chart-panel"><div id="chart">${renderChart(undefined, 0)}</div><span id="chart-info" class="sr-only">${t('chart.whiteAdvantage')}</span></section>
       <section id="summary" class="summary-panel" role="tabpanel" aria-labelledby="tab-summary" hidden></section>
       <div id="variation" class="variation" hidden><span class="variation-tag">${t('variation.tag')}</span><span id="variation-line"></span><button id="reset-variation" class="quiet">${t('variation.back')}</button></div>
-      <section id="training" class="training-panel" aria-label="${t('train.region')}" hidden><div class="tabs train-tabs" role="tablist" aria-label="${t('train.region')}">${TRAIN_VIEWS.map(v => `<button role="tab" id="tab-${v}" data-train="${v}" aria-selected="${v === 'puzzles'}" aria-controls="${viewId(v)}">${t(`train.${v}`)}</button>`).join('')}</div>${TRAIN_VIEWS.map(v => `<div id="${viewId(v)}" class="${viewId(v)}" role="tabpanel" aria-labelledby="tab-${v}"${v === 'puzzles' ? '' : ' hidden'}></div>`).join('')}</section>
-      <div id="review-content" role="tabpanel" aria-labelledby="tab-moves" hidden><div id="game-title" class="game-title"></div><div id="move-detail" class="move-detail"></div><div class="review-actions"><button id="review-best" class="secondary">${t('review.best')}</button><button id="review-next" class="primary">${t('review.next')}</button></div><details class="engine-disclosure" open><summary>${t('review.engineLines')}</summary><div id="engine-lines" class="engine-lines"></div></details><div id="move-list" class="move-list" aria-label="${t('review.moveList')}"></div></div>
+      <section id="training" class="training-panel" aria-label="${t('train.region')}" hidden><div class="segments train-tabs" role="tablist" aria-label="${t('train.region')}">${TRAIN_VIEWS.map(v => `<button role="tab" id="tab-${v}" data-train="${v}" aria-selected="${v === 'puzzles'}" aria-controls="${viewId(v)}">${t(`train.${v}`)}</button>`).join('')}</div>${TRAIN_VIEWS.map(v => `<div id="${viewId(v)}" class="${viewId(v)}" role="tabpanel" aria-labelledby="tab-${v}"${v === 'puzzles' ? '' : ' hidden'}></div>`).join('')}</section>
+      <div id="review-content" role="tabpanel" aria-labelledby="tab-moves" hidden><div id="game-title" class="game-title"></div><div id="move-detail" class="move-detail"></div><div class="review-actions"><button id="review-best" class="secondary">${t('review.best')}</button><button id="review-next" class="primary">${t('review.next')}</button></div><div id="move-list" class="move-list" aria-label="${t('review.moveList')}"></div><details class="engine-disclosure" open><summary>${t('review.engineLines')}</summary><div id="engine-lines" class="engine-lines"></div></details></div>
     </div>
-    <div class="navigation"><button id="flip" class="icon-button" title="${t('nav.flip')}" aria-label="${t('nav.flip')}">⇅</button><button id="first" class="icon-button" title="${t('nav.firstTitle')}" aria-label="${t('nav.first')}">⏮</button><button id="prev" class="icon-button" title="${t('nav.prevTitle')}" aria-label="${t('nav.prev')}">◀</button><span id="position-label">${t('nav.initial')}</span><button id="next" class="icon-button" title="${t('nav.nextTitle')}" aria-label="${t('nav.next')}">▶</button><button id="last" class="icon-button" title="${t('nav.lastTitle')}" aria-label="${t('nav.last')}">⏭</button><button id="arrow" class="icon-button active" aria-pressed="true" title="${t('nav.arrow')}" aria-label="${t('nav.arrow')}">↗</button></div>
+    <div class="navigation"><button id="flip" class="round" title="${t('nav.flip')}" aria-label="${t('nav.flip')}">${symbol('flip')}</button><button id="first" class="round" title="${t('nav.firstTitle')}" aria-label="${t('nav.first')}">${symbol('first')}</button><button id="prev" class="round" title="${t('nav.prevTitle')}" aria-label="${t('nav.prev')}">${symbol('prev')}</button><span id="position-label">${t('nav.initial')}</span><button id="next" class="round" title="${t('nav.nextTitle')}" aria-label="${t('nav.next')}">${symbol('next')}</button><button id="last" class="round" title="${t('nav.lastTitle')}" aria-label="${t('nav.last')}">${symbol('last')}</button><button id="arrow" class="round active" aria-pressed="true" title="${t('nav.arrow')}" aria-label="${t('nav.arrow')}">${symbol('arrow')}</button></div>
   </aside>
 </main>
-<dialog id="appearance-dialog" class="appearance-dialog" aria-labelledby="appearance-title"><form method="dialog"><div class="dialog-head"><h2 id="appearance-title">${t('appearance.title')}</h2><button class="quiet" value="close" aria-label="${t('appearance.close')}">✕</button></div>
+<dialog id="appearance-dialog" class="appearance-dialog" aria-labelledby="appearance-title"><form method="dialog"><div class="dialog-head"><h2 id="appearance-title">${t('appearance.title')}</h2><button class="round" value="close" aria-label="${t('appearance.close')}">${symbol('close')}</button></div>
+<h3>${t('appearance.theme')}</h3><div class="segments" role="radiogroup" aria-label="${t('appearance.theme')}">${COLOR_THEMES.map(name => `<button type="button" role="radio" data-scheme="${name}" aria-checked="false">${t(`appearance.theme.${name}`)}</button>`).join('')}</div>
 <h3>${t('appearance.board')}</h3><div class="swatches" role="radiogroup" aria-label="${t('appearance.board')}">${(Object.keys(BOARDS) as Board[]).map(b => `<button type="button" role="radio" data-board="${b}" aria-label="${t(`board.${b}`)}" title="${t(`board.${b}`)}" style="--l:${BOARDS[b][0]};--d:${BOARDS[b][1]}"><span></span>${t(`board.${b}`)}</button>`).join('')}</div>
 <h3>${t('appearance.pieces')}</h3><div class="piece-sets" role="radiogroup" aria-label="${t('appearance.pieces')}">${PIECE_SETS.map(set => `<button type="button" role="radio" data-pieces="${set}" aria-label="${set}"><span class="piece-preview pieces-${set}"><span class="cg-wrap"><piece class="king white"></piece><piece class="knight black"></piece><piece class="queen white"></piece></span></span><small>${set}</small></button>`).join('')}</div>
 <label class="switch"><input type="checkbox" id="sound-toggle"/><span>${t('appearance.sound')}</span></label><p class="field-note">${t('appearance.credit')}</p></form></dialog>
 <dialog id="promotion-dialog"><h2>${t('promotion.title')}</h2><div class="promotion-options">${(['q', 'r', 'b', 'n'] as const).map((p, i) => `<button data-piece="${p}" aria-label="${t(`promotion.${p}`)}">${['♕', '♖', '♗', '♘'][i]}</button>`).join('')}</div><button id="promotion-cancel" class="quiet">${t('progress.cancel')}</button></dialog>`;
+
+document.querySelectorAll<HTMLElement>('.segments').forEach(slideThumb);
 
 let game: Game | undefined; let analysis: Analysis | undefined; let selected = 0;
 let tab = 'pgn'; let arrow = true; let flipped = false; let variation: Chess | undefined;
@@ -105,11 +113,13 @@ let appearance = readAppearance();
 function syncAppearanceDialog() {
   document.querySelectorAll<HTMLElement>('[data-board]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.board === appearance.board)));
   document.querySelectorAll<HTMLElement>('[data-pieces]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pieces === appearance.pieces)));
+  document.querySelectorAll<HTMLElement>('button[data-scheme]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.scheme === appearance.theme)));
   $<HTMLInputElement>('#sound-toggle').checked = appearance.sound;
 }
 async function updateAppearance(change: Partial<typeof appearance>) { appearance = { ...appearance, ...change }; syncAppearanceDialog(); await applyAppearance(appearance); }
 document.querySelectorAll<HTMLElement>('[data-board]').forEach(b => b.onclick = () => void updateAppearance({ board: b.dataset.board as Board }));
 document.querySelectorAll<HTMLElement>('[data-pieces]').forEach(b => b.onclick = () => void updateAppearance({ pieces: b.dataset.pieces as PieceSet }));
+document.querySelectorAll<HTMLElement>('button[data-scheme]').forEach(b => b.onclick = () => void updateAppearance({ theme: b.dataset.scheme as ColorTheme }));
 $<HTMLInputElement>('#sound-toggle').onchange = event => void updateAppearance({ sound: (event.target as HTMLInputElement).checked });
 $('#appearance-toggle').onclick = () => { syncAppearanceDialog(); void loadAllPieceSets().catch(() => undefined); $<HTMLDialogElement>('#appearance-dialog').showModal(); };
 $<HTMLDialogElement>('#appearance-dialog').addEventListener('click', event => { if (event.target === event.currentTarget) $<HTMLDialogElement>('#appearance-dialog').close(); });
@@ -285,7 +295,7 @@ function playerStrip() {
 function badge(category: Category) { return `<span class="grade-icon" title="${CATEGORY[category].label}">${gradeIcon(category)}</span>`; }
 const phrase = (category: Category) => t(`phrase.${category}`);
 function evalPill(score?: Score, terminal?: string) { return `<span class="eval-pill ${score && winPercent(score) < 50 ? 'black' : 'white'}">${scoreText(score, terminal)}</span>`; }
-function coach(content: string) { return `<div class="coach"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble">${content}</div></div>`; }
+function coach(content: string) { return `<div class="coach"><div class="bubble">${content}</div></div>`; }
 function renderMoves() {
   if (!game) return;
   let html = ''; let number = Number(game.initialFen.split(' ')[5]);
@@ -301,18 +311,19 @@ function renderDetail() {
   const move = analysis?.moves[selected - 1];
   if (!analysis) { $('#move-detail').innerHTML = coach(esc(t('detail.analyzeFirst'))); $('#engine-lines').innerHTML = ''; return; }
   if (move) {
-    const c = CATEGORY[move.category]; const after = analysis.positions[selected];
+    const after = analysis.positions[selected];
     const bestLine = analysis.positions[selected - 1].lines[0];
     // Re-derived on render so the text follows the current language, including cached analyses.
     const explanation = explainMove(analysis.game.moves[selected - 1].before, move.uci, bestLine, { grade: move, played: move.playedLine });
     const showBest = !['best', 'brilliant', 'great', 'book'].includes(move.category) && bestLine.moves.length > 0;
     const time = timesFor(analysis)[selected - 1]; const control = parseTimeControl(analysis.game.headers.TimeControl);
     const timeLine = time?.remaining === undefined ? '' : `<p class="idea move-time">${esc(time.spent === undefined ? t('detail.timeLeft', { left: formatClock(time.remaining) }) : t('detail.time', { spent: formatSpent(time.spent), left: formatClock(time.remaining) }))}${inTimeTrouble(time.remaining, control) ? ` · <strong>${t('detail.timeTrouble')}</strong>` : ''}</p>`;
-    const retry = TRAINABLE.includes(move.category) && bestLine.moves.length > 0 ? `<button id="retry-move" class="secondary full retry">${t('detail.retry')}</button>` : '';
-    $('#move-detail').innerHTML = coach(`<div class="detail-heading">${badge(move.category)}<strong>${esc(game!.moves[selected - 1].san)} <span style="color:${c.color}">${phrase(move.category)}</span></strong>${evalPill(after.lines[0].score, after.terminal)}</div><p>${esc(explanation.text)}</p><p class="idea">${esc(explanation.idea)}</p>${timeLine}`)
-      + (showBest ? `<div class="best-choice">${badge('best')}<div><strong>${esc(t('detail.wasBest', { move: sanLine(analysis.game.moves[selected - 1].before, [bestLine.moves[0]], 1) }))}</strong><span>${esc(numberedLine(analysis.game.moves[selected - 1].before, bestLine.moves, 6))} · ${t('detail.loss', { loss: move.loss.toFixed(1) })}</span></div>${evalPill(bestLine.score)}</div>` : '') + retry;
+    const retry = TRAINABLE.includes(move.category) && bestLine.moves.length > 0 ? `<button id="retry-move" class="secondary">${t('detail.retry')}</button>` : '';
+    $('#move-detail').innerHTML = coach(`<div class="detail-heading">${badge(move.category)}<strong>${esc(game!.moves[selected - 1].san)} ${phrase(move.category)}</strong>${evalPill(after.lines[0].score, after.terminal)}</div><p>${esc(explanation.text)}</p><p class="idea">${esc(explanation.idea)}</p>${timeLine}`)
+      + (showBest ? `<div class="best-choice">${badge('best')}<div><strong>${esc(t('detail.wasBest', { move: sanLine(analysis.game.moves[selected - 1].before, [bestLine.moves[0]], 1) }))}</strong><span>${esc(numberedLine(analysis.game.moves[selected - 1].before, bestLine.moves, 6))} · ${t('detail.loss', { loss: move.loss.toFixed(1) })}</span></div>${evalPill(bestLine.score)}</div>` : '')
+      + `<div class="trainer-actions">${retry}${after.terminal === undefined ? `<button id="play-from" class="secondary">${t('detail.playFrom')}</button>` : ''}</div>`;
     document.querySelector('#retry-move')?.addEventListener('click', () => startRetry(selected));
-    if (analysis.positions[selected].terminal === undefined) { $('#move-detail').insertAdjacentHTML('beforeend', `<button id="play-from" class="quiet full">${t('detail.playFrom')}</button>`); $('#play-from').onclick = playFromHere; }
+    document.querySelector('#play-from')?.addEventListener('click', playFromHere);
   } else $('#move-detail').innerHTML = coach(`<div class="detail-heading"><strong>${t('detail.startTitle')}</strong></div><p>${t('detail.startText')}</p>`);
   const evaluation = analysis.positions[selected];
   $('#engine-lines').innerHTML = engineLines(evaluation, evaluation.terminal ? (evaluation.terminal === 'mate' ? t('checkmate') : t('draw')) : t('lines.depth', { depth: evaluation.depth, count: evaluation.lines.length }));
@@ -331,9 +342,14 @@ function renderSummary() {
   const mine = myColor(analysis.game.headers, myNames());
   const moments = keyMoments(analysis, mine);
   const practice = (mine ? [mine] : ['w', 'b'] as Color[]).reduce((n, c) => n + extractPuzzles(analysis!, c).length, 0);
+  const head = `<div class="summary-row summary-head"><span></span><strong>${t('side.white')}</strong><span></span><strong>${t('side.black')}</strong></div>`;
+  const score = (color: Color) => `<div class="score ${color === 'w' ? 'white' : 'black'}"><span class="score-name">${esc(playerName(analysis!.game, color))}</span><strong>${players[color].accuracy?.toFixed(1) ?? '—'}</strong><span>${t('accuracy')}</span></div>`;
   const phaseHtml = PHASES.map(p => `<div class="summary-row phase-row"><span class="category-label">${t(`phase.${p}`)}</span><strong>${phaseRows.w[p]?.toFixed(1) ?? '—'}</strong><span></span><strong>${phaseRows.b[p]?.toFixed(1) ?? '—'}</strong></div>`).join('');
   const momentsHtml = `<section class="key-moments"><h3>${mine ? t('summary.keyMomentsYou') : t('summary.keyMoments')}</h3>${moments.length ? moments.map(m => momentButton(m)).join('') : `<p class="field-note">${t('summary.noErrors')}</p>`}${practice ? `<button id="practice-game" class="secondary full">${t('summary.practice', { count: practice })}</button>` : ''}${mine ? '' : `<p class="field-note">${t('summary.notYou')}</p>`}</section>`;
-  $('#summary').innerHTML = `${coach(`<p>${resultText()}</p>`)}<div class="summary-table"><div class="summary-row summary-head"><span>${t('summary.players')}</span><strong>${esc(playerName(analysis.game, 'w'))}</strong><span></span><strong>${esc(playerName(analysis.game, 'b'))}</strong></div><div class="summary-row summary-accuracy"><span>${t('accuracy')}</span><b class="accuracy-box white">${players.w.accuracy?.toFixed(1) ?? '—'}</b><span></span><b class="accuracy-box black">${players.b.accuracy?.toFixed(1) ?? '—'}</b></div>${phaseHtml}<hr/>${CATEGORIES.map(c => `<div class="summary-row" data-category="${c}" style="--grade:${CATEGORY[c].color}"><span class="category-label">${CATEGORY[c].label}</span><strong>${players.w.counts[c]}</strong>${badge(c)}<strong>${players.b.counts[c]}</strong></div>`).join('')}</div>${momentsHtml}<button id="start-review" class="primary full big">${t('summary.start')}</button><button id="guess-game" class="secondary full">${t('summary.guess')}</button><button id="export-pgn" class="quiet full">${t('summary.exportPgn')}</button><button id="export-analysis" class="quiet full">${t('summary.export')}</button>`;
+  const gradesHtml = CATEGORIES.map(c => `<div class="summary-row" data-category="${c}"><span class="category-label">${CATEGORY[c].label}</span><strong>${players.w.counts[c]}</strong>${badge(c)}<strong>${players.b.counts[c]}</strong></div>`).join('');
+  $('#summary').innerHTML = `<p class="headline">${resultText()}</p><div class="scores">${score('w')}${score('b')}</div><button id="start-review" class="primary full">${t('summary.start')}</button>${momentsHtml}
+    <section class="summary-table"><h3>${t('summary.grades')}</h3>${head}${gradesHtml}</section><section class="summary-table"><h3>${t('progress.phases')}</h3>${head}${phaseHtml}</section>
+    <button id="guess-game" class="secondary full">${t('summary.guess')}</button><section class="downloads"><h3>${t('summary.download')}</h3><div class="trainer-actions"><button id="export-pgn" class="secondary">${t('summary.exportPgn')}</button><button id="export-analysis" class="secondary">${t('summary.export')}</button></div></section>`;
   $('#summary').querySelectorAll<HTMLElement>('[data-ply]').forEach(button => button.onclick = () => navigate(Number(button.dataset.ply)));
   document.querySelector('#practice-game')?.addEventListener('click', () => void practiceGame());
   $('#guess-game').onclick = guessCurrent;
@@ -379,8 +395,11 @@ function render() {
   renderMoves(); renderDetail(); renderSummary(); setReviewView('summary'); $('#chart').innerHTML = renderChart(analysis, selected);
 }
 function navigate(ply: number) {
+  if (!active) status();
   selected = Math.max(0, Math.min(game?.moves.length ?? 0, ply)); refreshBoard(); renderMoves(); renderDetail(); setReviewView('moves'); $('#chart').innerHTML = renderChart(analysis, selected);
-  document.querySelector('#move-list .selected')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  // Scrolls only the list: scrollIntoView would also move the panel (or the page on a phone) away from the chart.
+  const list = $('#move-list'); const row = list.querySelector('.selected')?.getBoundingClientRect(); const box = list.getBoundingClientRect();
+  if (row) list.scrollTop += Math.min(0, row.top - box.top) || Math.max(0, row.bottom - box.bottom);
 }
 $('#first').onclick = () => navigate(0); $('#prev').onclick = back; $('#next').onclick = () => navigate(selected + 1); $('#last').onclick = () => navigate(game?.moves.length ?? 0);
 function back() { if (variation) undoVariation(); else navigate(selected - 1); }
@@ -597,7 +616,7 @@ function enterTraining(view: TrainView, showMenu = true): boolean {
     orientationBeforeTraining = flipped ? 'b' : 'w';
     live?.controller.abort(); variation = undefined; variationMoves = []; $('#variation').hidden = true;
   }
-  trainingView = view; document.body.classList.add('training'); $('#training').hidden = false; $('#train-toggle').setAttribute('aria-pressed', 'true');
+  trainingView = view; document.body.classList.add('training'); $('#training').hidden = false; setMode(true);
   $('.panel-title h2').textContent = t('train.region');
   showError(); status();
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-train]')) { const current = button.dataset.train === view; button.setAttribute('aria-selected', String(current)); button.tabIndex = current ? 0 : -1; }
@@ -616,7 +635,7 @@ function exitTraining(restore = true) {
   if (!trainingView) return;
   stopModes(); trainingView = undefined;
   void playEngine?.then(engine => engine.dispose(), () => undefined); playEngine = undefined;
-  document.body.classList.remove('training'); $('#training').hidden = true; $('#train-toggle').setAttribute('aria-pressed', 'false');
+  document.body.classList.remove('training'); $('#training').hidden = true; setMode(false);
   $('.panel-title h2').textContent = t('review.title');
   setOrientation(orientationBeforeTraining); playerStrip();
   const ply = retryReturn; retryReturn = undefined;
@@ -781,6 +800,8 @@ function playFromHere() {
   const position = game.positions[selected]; const label = $('#position-label').textContent ?? '';
   if (enterTraining('play', false)) player.open(position.fen, label);
 }
+function setMode(training: boolean) { $('#train-toggle').setAttribute('aria-pressed', String(training)); $('#mode-analyze').setAttribute('aria-pressed', String(!training)); }
+$('#mode-analyze').onclick = () => exitTraining();
 $('#train-toggle').onclick = () => { if (trainingView) exitTraining(); else enterTraining('puzzles'); };
 document.querySelectorAll<HTMLButtonElement>('[data-train]').forEach(button => {
   button.onclick = () => enterTraining(button.dataset.train as TrainView);
@@ -862,8 +883,9 @@ async function restoreAfterLanguageChange() {
   try {
     const cached = await readCache(await cacheKey(game!.pgn, state.depth));
     if (!cached || active) return;
-    analysis = cached; selected = 0; render(); status(t('status.fromCache'));
+    analysis = cached; selected = 0; render();
     if (state.selected > 0) navigate(state.selected);
+    status(t('status.fromCache'));
   } catch { /* IndexedDB unavailable: the game stays loaded and can be analyzed again */ }
 }
 $<HTMLInputElement>('#username').value = rememberedPlayer() ?? '';

@@ -100,18 +100,19 @@ export class PlayController {
 
   private renderSetup() {
     const view = this.host.view;
-    const colors = (['w', 'random', 'b'] as const).map(c => `<button type="button" role="radio" data-color="${c}" aria-checked="${this.choice === c}">${c === 'w' ? '♔ ' + esc(t('side.white')) : c === 'b' ? '♚ ' + esc(t('side.black')) : '🎲 ' + esc(t('play.random'))}</button>`).join('');
+    const colors = (['w', 'random', 'b'] as const).map(c => `<button type="button" role="radio" data-color="${c}" aria-checked="${this.choice === c}">${c === 'w' ? '♔ ' + esc(t('side.white')) : c === 'b' ? '♚ ' + esc(t('side.black')) : esc(t('play.random'))}</button>`).join('');
     view.innerHTML = `<div class="play-setup">
-      <div class="coach"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble"><p><strong>${esc(t('play.title'))}</strong></p><p class="idea">${esc(t(this.startLabel ? 'play.fromPosition' : 'play.intro', { position: this.startLabel }))}</p></div></div>
+      <div class="coach"><div class="bubble"><p><strong>${esc(t('play.title'))}</strong></p><p class="idea">${esc(t(this.startLabel ? 'play.fromPosition' : 'play.intro', { position: this.startLabel }))}</p></div></div>
       <h3>${esc(t('play.color'))}</h3><div class="segmented" role="radiogroup" aria-label="${esc(t('play.color'))}">${colors}</div>
       <h3><label for="play-level">${esc(t('play.level'))}</label> <span id="play-level-label" class="level-label"></span></h3>
       <input id="play-level" type="range" min="1" max="${LEVELS.length}" value="${this.level}"/>
       <p class="field-note">${esc(t('play.levelNote'))}</p>
-      <button id="play-start" class="primary full big">${esc(t('play.start'))}</button>
+      <button id="play-start" class="primary full">${esc(t('play.start'))}</button>
       ${this.startLabel ? '' : `<section class="convert-list"><h3>${esc(t('convert.title'))}</h3><p class="field-note">${esc(t('convert.intro'))}</p><div id="convert-items" class="rep-list"><p class="idea">${esc(t('rep.loading'))}</p></div></section>`}</div>`;
-    const label = () => { view.querySelector('#play-level-label')!.textContent = this.levelText(); };
+    const slider = view.querySelector<HTMLInputElement>('#play-level')!;
+    const label = () => { view.querySelector('#play-level-label')!.textContent = this.levelText(); slider.style.setProperty('--level', `${(this.level - 1) / (LEVELS.length - 1) * 100}%`); };
     label();
-    view.querySelector<HTMLInputElement>('#play-level')!.oninput = event => { this.level = Number((event.target as HTMLInputElement).value); label(); };
+    slider.oninput = event => { this.level = Number((event.target as HTMLInputElement).value); label(); };
     view.querySelectorAll<HTMLElement>('[data-color]').forEach(button => button.onclick = () => { this.choice = button.dataset.color as Color | 'random'; this.renderSetup(); });
     view.querySelector('#play-start')!.addEventListener('click', () => this.begin());
     if (!this.startLabel) void this.renderDrills();
@@ -207,7 +208,7 @@ export class PlayController {
     const drill = this.drill;
     const drillNote = drill ? `<p class="idea">${esc(this.outcome ? t(this.outcome === 'win' ? 'convert.won' : 'convert.lost') : t('convert.goal', { score: scoreText(drill.score, drill.color), result: t(`convert.result.${drill.result}`) }))}</p>` : '';
     view.innerHTML = `<div class="trainer-meta"><span>${esc(this.levelText())}</span><span>${esc(t('play.youPlay', { side: this.color === 'w' ? t('side.white') : t('side.black') }))}</span></div>
-      <div class="coach feedback ${tone}"><div class="coach-avatar" aria-hidden="true">♞</div><div class="bubble"><p class="play-status"><strong>${esc(message)}</strong></p>${drillNote}${this.outcome && !drill ? `<p class="idea">${esc(t('play.analyzeTip'))}</p>` : ''}</div></div>
+      <div class="coach feedback ${tone}"><div class="bubble"><p class="play-status"><strong>${esc(message)}</strong></p>${drillNote}${this.outcome && !drill ? `<p class="idea">${esc(t('play.analyzeTip'))}</p>` : ''}</div></div>
       <div class="play-moves" aria-label="${esc(t('review.moveList'))}">${esc(line) || `<span class="idea">${esc(t('play.noMoves'))}</span>`}</div>
       <div class="trainer-actions">${this.outcome
         ? `<button id="play-analyze" class="primary">${esc(t('play.analyze'))}</button><button id="play-again" class="secondary">${esc(t(drill ? 'convert.retry' : 'play.again'))}</button>`

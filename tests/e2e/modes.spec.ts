@@ -24,7 +24,7 @@ test('repertorio de aperturas, jugar contra Stockfish y adivina la jugada', asyn
   await expect(page.locator('#status')).toContainText('Análisis completo');
 
   // Guess the move on the analysed game, as White (the user's side).
-  await page.getByRole('button', { name: '🎯 Adivina la jugada' }).click();
+  await page.getByRole('button', { name: 'Adivina la jugada' }).click();
   await expect(page.locator('#guess-view')).toContainText('¿Qué jugarías con Blancas?');
   await square(page, 4, 1); await square(page, 4, 3); // e4
   await expect(page.locator('#guess-view')).toContainText('Tú: e4');
@@ -65,7 +65,7 @@ test('repertorio de aperturas, jugar contra Stockfish y adivina la jugada', asyn
   // From any reviewed position, play it out against Stockfish.
   await page.getByRole('tab', { name: 'Jugadas' }).click();
   await page.locator('#move-list [data-ply="1"]').click();
-  await page.getByRole('button', { name: '♟ Jugar desde aquí contra Stockfish' }).click();
+  await page.getByRole('button', { name: 'Jugar desde aquí contra Stockfish' }).click();
   await expect(page.locator('#play-view')).toContainText('Empiezas desde la posición tras');
   expect(errors).toEqual([]);
 });

@@ -25,7 +25,7 @@ test('entrena con tus errores, ejercicios por tema, progreso y apariencia', asyn
   await expect(page.locator('#summary .key-moments h3')).toHaveText('Tus momentos clave');
   await expect(page.locator('#summary .moment').first()).toContainText('9. a3');
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Descargar PGN anotado ↓' }).click();
+  await page.getByRole('button', { name: 'PGN anotado' }).click();
   const pgn = await readFile(await (await download).path(), 'utf8');
   expect(pgn).toContain('[Annotator "OpenChess');
   expect(pgn).toMatch(/9\. a3 \$4/);
@@ -35,7 +35,7 @@ test('entrena con tus errores, ejercicios por tema, progreso y apariencia', asyn
   await page.locator('#summary .moment').first().click();
   await expect(page.locator('#move-detail .move-time')).toContainText('quedaban 0:08');
   await expect(page.locator('#move-detail .move-time')).toContainText('apuros de tiempo');
-  await page.getByRole('button', { name: '↻ Reintentar esta jugada' }).click();
+  await page.getByRole('button', { name: 'Reintentar esta jugada' }).click();
   await expect(page.locator('#puzzle-view')).toContainText('Encuentra la mejor jugada para las Blancas.');
   await expect(page.locator('#puzzle-view')).toContainText('En la partida: a3');
   await page.getByRole('button', { name: 'Ver solución' }).click();
@@ -59,7 +59,7 @@ test('entrena con tus errores, ejercicios por tema, progreso y apariencia', asyn
   const square = (file: number, rank: number) => page.locator('#board').click({ position: { x: (file + 0.5) * box.width / 8, y: (7 - rank + 0.5) * box.height / 8 } });
   await square(2, 3); await square(3, 4); // Bc4xd5+, legal in both puzzles
   await expect(page.locator('.explore-line')).toHaveText(/^\d+\. Bxd5\+ \S+$/, { timeout: 30000 });
-  await page.getByRole('button', { name: '↺ Volver a la posición del puzzle' }).click();
+  await page.getByRole('button', { name: 'Volver a la posición del puzzle' }).click();
   await expect(page.locator('.explore-line')).toHaveCount(0);
   await page.getByRole('button', { name: 'Volver a ejercicios' }).click();
 
@@ -82,7 +82,7 @@ test('entrena con tus errores, ejercicios por tema, progreso y apariencia', asyn
   // Backup: save a copy, delete everything and load it back.
   await expect(page.locator('.class-filter')).toHaveCount(0);
   const backup = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Guardar copia ↓' }).click();
+  await page.getByRole('button', { name: 'Guardar copia' }).click();
   const copy = await readFile(await (await backup).path());
   expect(JSON.parse(copy.toString('utf8'))).toMatchObject({ app: 'openchess', kind: 'training', stores: { games: [{ me: 'tester' }] } });
   page.once('dialog', dialog => void dialog.accept());
@@ -103,10 +103,13 @@ test('entrena con tus errores, ejercicios por tema, progreso y apariencia', asyn
   await page.getByRole('button', { name: 'Apariencia' }).click();
   await page.getByRole('radio', { name: 'Verde' }).click();
   await page.getByRole('radio', { name: 'merida' }).click();
+  await page.getByRole('radio', { name: 'Oscuro' }).click();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await expect(page.locator('.board-shell')).toHaveClass(/pieces-merida/);
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(page.locator('.board-shell')).toHaveClass(/pieces-merida/);
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--board-image'))).toBe('none');
   const image = await page.locator('#board piece.knight.white').first().evaluate(e => getComputedStyle(e).backgroundImage);
   expect(image).toContain('data:image/svg+xml');
